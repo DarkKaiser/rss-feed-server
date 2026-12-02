@@ -66,7 +66,7 @@
 | `description` | `string` | 선택 | - | RSS `<channel><description>` 및 대시보드 설명 |
 | `url` | `string` | 필수 | 비어있지 않음 | 대상 사이트 루트 URL (후행 `/`는 로드 시 자동 제거) |
 | `boards` | `array` | 선택 | `id` 고유(`unique=ID`) | 수집할 게시판 목록 (`id`, `name` 필수 / `type`, `category` 선택) |
-| `archive_days` | `uint` | 선택 | `0` 이상 | DB 게시글 보관 일수. 서버 기동 시 초과 데이터 삭제(`0`이면 무제한 보관) |
+| `archive_days` | `uint` | 선택 | `0` 이상 | DB 게시글 보관 일수. 서버 기동 시 초과 데이터 삭제 후 `VACUUM`으로 공간 회수(`0`이면 무제한 보관) |
 | `data` | `object` | 사이트별 | 사이트별 규칙 | Provider 전용 추가 설정 맵 |
 
 ### 웹 서버 설정 (`ws`)

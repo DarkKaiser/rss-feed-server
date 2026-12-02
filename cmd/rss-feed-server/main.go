@@ -157,7 +157,7 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 	if testDB != nil {
 		db = testDB
 	} else {
-		db, err = sqlite.Open(context.Background(), fmt.Sprintf("./%s.db?_fk=1&_journal_mode=WAL&_busy_timeout=5000", config.AppName))
+		db, err = sqlite.Open(context.Background(), fmt.Sprintf("./%s.db?_fk=1&_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate", config.AppName))
 		if err != nil {
 			m := "SQLite 데이터베이스 초기화 중 치명적인 오류가 발생했습니다"
 
@@ -233,7 +233,23 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
-	// 13. 서비스 객체 생성 및 연결
+	// 13. RSS Feed Store 저장 공간 회수 및 단편화 최적화 (VACUUM)
+	// SyncProviders 및 PurgeOldArticles에서 삭제된 레코드의 빈 공간을 즉시 회수할 수 있도록
+	// 대량 삭제 작업 직후에 실행합니다.
+	if err := store.Vacuum(context.Background()); err != nil {
+		m := "RSS 피드 저장소 공간 회수 및 최적화(VACUUM) 중 치명적인 오류가 발생했습니다"
+
+		if notifyClient != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			notifyClient.NotifyError(ctx, fmt.Sprintf("%s\r\n\r\n%s", m, err))
+		}
+
+		return fmt.Errorf("%s: %w", m, err)
+	}
+
+	// 14. 서비스 객체 생성 및 연결
 	var services []service.Service
 	if testServices != nil {
 		services = testServices

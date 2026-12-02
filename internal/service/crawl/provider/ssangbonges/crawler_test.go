@@ -3,6 +3,7 @@ package ssangbonges
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -88,6 +89,8 @@ func TestCrawlSingleBoard_NetworkFailure_Rollback(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Equal(t, "테스트 사이트('testsid')의 '테스트게시판' 게시판의 1번 페이지 목록을 불러오지 못했습니다.", msg)
+	assert.NotContains(t, err.Error(), msg, "반환 메시지와 원인 에러에 동일한 게시판 안내 문구가 중복되면 안 됩니다")
+	assert.Contains(t, err.Error(), "대상 웹서버 데이터 수집 및 HTML 파싱 과정에서 예외가 발생하였습니다")
 	assert.Empty(t, cursor)
 	assert.Nil(t, articles)
 
@@ -197,5 +200,55 @@ func TestCrawlArticles_Routing(t *testing.T) {
 	assert.Equal(t, "55", cursors["222"])
 	assert.NotContains(t, cursors, "111") // 수집된 내역 없으면 커서 맵에 남지 않음
 
+	r.AssertExpectations(t)
+}
+
+func TestCrawlSingleBoard_PostRetrySucceedsWithPreservedBody(t *testing.T) {
+	mockInner := fetchermocks.NewMockFetcher()
+	retryFetcher := fetcher.NewRetryFetcher(mockInner, 2, time.Second, time.Second)
+	r := new(mockFeedRepo)
+
+	b := &config.BoardConfig{ID: "156452", Name: "공지사항", Type: boardTypeList1}
+	c := setupTestCrawler(t, retryFetcher, r, []*config.BoardConfig{b})
+
+	r.On("GetCrawlingCursor", mock.Anything, "ssangbonges", "156452").Return("", time.Time{}, nil)
+
+	var capturedBodies []string
+	// 1회차: 일시적 네트워크 오류(TLS handshake timeout 등) 시뮬레이션
+	mockInner.On("Do", mock.Anything).Run(func(args mock.Arguments) {
+		req := args.Get(0).(*http.Request)
+		bodyBytes, _ := io.ReadAll(req.Body)
+		capturedBodies = append(capturedBodies, string(bodyBytes))
+	}).Return((*http.Response)(nil), errors.New("net/http: TLS handshake timeout")).Once()
+
+	// 2회차(재시도): 정상 응답 반환
+	dummyHTML := `
+	<div class="subContent"><div class="bbs_ListA"><table><tbody>
+		<tr><td>1</td><td class="bbs_tit"><a data-id="100">재시도 성공 글</a></td><td>작성자 관리자</td><td>등록일 2026.12.01.</td><td></td></tr>
+	</tbody></table></div></div>
+	`
+	mockInner.On("Do", mock.Anything).Run(func(args mock.Arguments) {
+		req := args.Get(0).(*http.Request)
+		bodyBytes, _ := io.ReadAll(req.Body)
+		capturedBodies = append(capturedBodies, string(bodyBytes))
+	}).Return(fetchermocks.NewMockResponse(dummyHTML, http.StatusOK), nil).Once()
+
+	// 2페이지 조회 시 빈 페이지 반환하여 루프 종료
+	emptyHTML := `<div class="subContent"><div class="bbs_ListA"><table><tbody></tbody></table></div></div>`
+	mockInner.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse(emptyHTML, http.StatusOK), nil).Once()
+
+	articles, cursor, msg, err := c.crawlSingleBoard(context.Background(), b)
+
+	assert.NoError(t, err)
+	assert.Empty(t, msg)
+	assert.Equal(t, "100", cursor)
+	assert.Len(t, articles, 1)
+	assert.Equal(t, "재시도 성공 글", articles[0].Title)
+	assert.Equal(t, []string{
+		"mi=156452&bbsId=156452&currPage=1",
+		"mi=156452&bbsId=156452&currPage=1",
+	}, capturedBodies, "POST 재시도 시 요청 바디가 손실 없이 동일하게 재전송되어야 합니다")
+
+	mockInner.AssertExpectations(t)
 	r.AssertExpectations(t)
 }

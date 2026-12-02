@@ -20,8 +20,10 @@ func newErrGetBodyFailed(err error) error {
 	return apperrors.Wrap(err, apperrors.InvalidInput, "재시도를 위한 요청 본문 재생성 과정에서 오류가 발생하였습니다")
 }
 
+const errMsgMaxRetriesExceeded = "최대 재시도 횟수를 초과하여 요청 처리에 실패했습니다"
+
 // ErrMaxRetriesExceeded 최대 재시도 횟수 초과 시 반환하는 에러입니다.
-var ErrMaxRetriesExceeded = apperrors.New(apperrors.Unavailable, "최대 재시도 횟수를 초과하여 요청 처리에 실패했습니다")
+var ErrMaxRetriesExceeded = apperrors.New(apperrors.Unavailable, errMsgMaxRetriesExceeded)
 
 // newErrMaxRetriesExceeded 최대 재시도 횟수 초과 시 반환하는 에러를 생성합니다.
 // 원인 에러(cause)가 존재하는 경우 이를 래핑하여 에러 체인을 보존하고, 그렇지 않은 경우 ErrMaxRetriesExceeded 에러를 반환합니다.
@@ -29,7 +31,7 @@ func newErrMaxRetriesExceeded(err error) error {
 	if err == nil {
 		return ErrMaxRetriesExceeded
 	}
-	return apperrors.Wrap(err, apperrors.Unavailable, ErrMaxRetriesExceeded.Error())
+	return apperrors.Wrap(err, apperrors.Unavailable, errMsgMaxRetriesExceeded)
 }
 
 // newErrRetryAfterExceeded 서버가 요구한 재시도 대기 시간(Retry-After)이 설정된 최대 재시도 대기 시간을 초과한 경우 반환하는 에러를 생성합니다.

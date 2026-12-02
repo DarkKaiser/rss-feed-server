@@ -11,7 +11,7 @@
 | **최대 탐색 페이지** | 10페이지 (페이지당 50건) | 3페이지 | 3페이지 |
 | **본문 병렬 Worker** | 최대 3개 | 최대 2개 | 최대 2개 |
 | **커서 관리 단위** | 사이트 전역 단일 커서 (`EmptyBoardID`) | 게시판별 개별 커서 (`boardID`) | 게시판별 개별 커서 (`boardID`) |
-| **특수 처리** | 3단계 본문 폴백, 색인 지연 필터(`crawling_delay_minutes`) | 4종 게시판 타입, `inspectPageStatus` 상태 판별 | 비공개 `학교앨범(156453)` 썸네일 우회, 고정 공지(`td.mPre`) 스킵 |
+| **특수 처리** | 3단계 본문 폴백, 색인 지연 필터(`crawling_delay_minutes`) | 4종 게시판 타입, `inspectPageStatus` 상태 판별 | 조회 `POST` 재시도 허용(`WithRetryableRequest`), 비공개 `학교앨범(156453)` 썸네일 우회, 고정 공지(`td.mPre`) 스킵 |
 
 ## 2. Provider별 상세 동작
 
@@ -43,6 +43,7 @@
 1. **POST 폼 방식 요청 (`fetchHTMLViaPostForm`)**
    - 대상 사이트 보안 정책상 GET 쿼리 요청을 허용하지 않으므로, 내부 URL(`.../selectNttList.do?mi={id}&bbsId={id}&currPage={page}`)을 `?` 기준으로 분리해 `application/x-www-form-urlencoded` 본문으로 `POST` 전송합니다.
    - 상세 페이지(`.../selectNttInfo.do?mi={id}&bbsId={id}&nttSn={articleID}`) 역시 동일한 방식으로 요청합니다.
+   - 단순 페이지 조회 목적의 `POST` 요청이므로 `fetcher.WithRetryableRequest(ctx)`를 적용해, 일시적 TLS·네트워크 장애 시 `RetryFetcher`의 지수 백오프 재시도가 정상 동작하도록 구성합니다.
 2. **게시판 유형 및 예외 처리**
    - `L_1`(목록형): 상단 고정 공지 행(`td.mPre`)을 스킵하여 커서 조기 종료 오작동을 방지합니다.
    - `P_1`(포토 갤러리형): 비공개 처리된 `학교앨범(156453)` 게시판은 상세 조회가 차단되어 있으므로 목록의 `span` 인라인 `background-image:url(...)` 썸네일을 본문으로 대체하고 작성자를 `쌍봉초등학교`로 고정합니다.
@@ -60,6 +61,7 @@
    - `init()`에서 `provider.MustRegister(config.ProviderSite..., &provider.CrawlerConfig{NewCrawler: newCrawler})`로 팩토리를 등록합니다.
    - 전용 `data` 설정이 필요하면 `provider.Defaulter`/`provider.Validator`를 구현해 `provider.ParseSettings[T]`로 파싱합니다.
    - `c.SetCrawlArticles(c.crawlArticles)`를 바인딩합니다. 반환 게시글 슬라이스는 **오래된 글 → 최신 글 순서**로 정렬하여 DB 삽입 순서 일관성을 유지합니다.
+   - 본문에 `<img>` 태그를 생성할 때는 반드시 `provider.SanitizeImageURL` 및 `provider.SanitizeImageStyle`을 통과시켜 위험한 URL 스킴(`javascript:`, `data:` 등)과 인라인 CSS 인젝션을 차단합니다.
 3. **크롤링 서비스에 자동 등록 연결** ([internal/service/crawl/service.go](../internal/service/crawl/service.go))
    - 상단 import에 `_ "github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider/<site>"` blank import를 추가해 `init()` 등록이 실행되도록 합니다.
 4. **단위 테스트 작성 및 검증**

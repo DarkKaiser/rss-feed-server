@@ -198,6 +198,25 @@ func TestNewEchoServer_CORS(t *testing.T) {
 
 		assert.NotEmpty(t, rec.Header().Get("Access-Control-Allow-Origin"))
 	})
+
+	t.Run("CORS 허용 메서드는 읽기 전용(GET, HEAD, OPTIONS)으로 제한된다", func(t *testing.T) {
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e.GET("/api", func(c echo.Context) error { return c.String(http.StatusOK, "ok") })
+
+		req := httptest.NewRequest(http.MethodOptions, "/api", nil)
+		req.Header.Set("Origin", "https://example.com")
+		req.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+
+		allowMethods := rec.Header().Get("Access-Control-Allow-Methods")
+		assert.Contains(t, allowMethods, http.MethodGet)
+		assert.Contains(t, allowMethods, http.MethodHead)
+		assert.Contains(t, allowMethods, http.MethodOptions)
+		assert.NotContains(t, allowMethods, http.MethodPost)
+		assert.NotContains(t, allowMethods, http.MethodPut)
+		assert.NotContains(t, allowMethods, http.MethodDelete)
+	})
 }
 
 // =============================================================================

@@ -26,8 +26,10 @@ var (
 	// nl2brReplacer 게시글 본문의 줄바꿈 문자(\r\n, \n)를 HTML <br/> 태그로 치환합니다.
 	nl2brReplacer = strings.NewReplacer("\r\n", "<br/>", "\n", "<br/>")
 
-	// htmlTagRegex 게시글 본문에 이미 구조적인 HTML 태그가 포함되어 있는지 판별하는 정규표현식입니다.
-	htmlTagRegex = regexp.MustCompile(`(?i)<(?:br|p|div|img|table|ul|ol|li|h[1-6])[^>]*>`)
+	// htmlTagRegex 게시글 본문에 이미 줄바꿈·블록 레이아웃을 담당하는 HTML 태그가 포함되어 있는지 판별하는 정규표현식입니다.
+	// 참고: <img> 태그는 크롤러가 순수 텍스트 본문 하단에 직접 덧붙이는 인라인 요소이므로,
+	// <img> 존재만으로 줄바꿈(<br/>) 치환을 생략하면 텍스트 본문이 한 줄로 뭉개집니다. 따라서 판별 대상에서 제외합니다.
+	htmlTagRegex = regexp.MustCompile(`(?i)<(?:br|p|div|table|ul|ol|li|h[1-6])[^>]*>`)
 )
 
 // providerCache 단일 RSS 프로바이더의 원본 설정과 런타임 조회를 위한 파생 데이터를 묶은 구조체입니다.

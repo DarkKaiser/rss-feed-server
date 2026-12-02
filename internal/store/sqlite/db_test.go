@@ -25,6 +25,8 @@ func TestOpen_Success_InMemory(t *testing.T) {
 
 	// 반환된 핸들이 실제로 사용 가능한 상태인지 PingContext로 재확인합니다.
 	assert.NoError(t, db.PingContext(context.Background()))
+	// 동시 쓰기 잠금(SQLITE_BUSY) 방지를 위해 단일 커넥션으로 직렬화되었는지 검증합니다.
+	assert.Equal(t, 1, db.Stats().MaxOpenConnections)
 }
 
 // TestOpen_Success_SharedCache는 shared cache 인메모리 DSN으로도 연결이 성공하는지 검증합니다.

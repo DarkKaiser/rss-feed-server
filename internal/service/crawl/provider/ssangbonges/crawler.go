@@ -13,6 +13,7 @@ import (
 	"github.com/darkkaiser/rss-feed-server/internal/config"
 	apperrors "github.com/darkkaiser/rss-feed-server/internal/errors"
 	"github.com/darkkaiser/rss-feed-server/internal/feed"
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider"
 )
 
@@ -244,7 +245,7 @@ func (c *crawler) crawlSingleBoard(ctx context.Context, b *config.BoardConfig) (
 		// 실제 대상 게시판의 ID 값(b.ID)으로 교체하여 접속할 최종 웹사이트 주소를 만듭니다.
 		pageURL := strings.ReplaceAll(fmt.Sprintf("%s%s&currPage=%d", c.Config().URL, boardTypeCfg.listURLTemplate, page), boardIDPlaceholder, b.ID)
 
-		doc, err := c.fetchHTMLViaPostForm(ctx, pageURL, c.Messagef("'%s' 게시판의 %d번 페이지 목록을 불러오지 못했습니다.", b.Name, page))
+		doc, err := c.fetchHTMLViaPostForm(ctx, pageURL)
 		if err != nil {
 			// [전체 롤백 정책] 에러 발생 시, 이전 페이지들에서 성공적으로 모아둔 데이터도 미련 없이 버리고 즉시 중단합니다.
 			// 1. 에러를 무시하고 커서를 전진시키면: 해당 페이지의 게시물들이 영구적으로 수집 누락됩니다.
@@ -485,16 +486,15 @@ func (c *crawler) crawlSingleBoard(ctx context.Context, b *config.BoardConfig) (
 // 매개변수:
 //   - ctx: 요청 타임아웃이나 시스템 종료 시그널에 의해 작업을 취소할 수 있는 컨텍스트
 //   - reqURL: 분리 및 변환할 원본 URL (예: "https://.../selectNttList.do?mi=123&bbsId=456")
-//   - errMsgPrefix: 에러 발생 시 반환할 에러 메시지에 앞에 붙일 문맥 정보
 //
 // 반환값:
 //   - *goquery.Document: 응답받은 HTML 을 파싱한 문서 객체
 //   - error: URL 형식이 잘못되었거나 HTTP 요청이 실패한 경우 에러를 반환합니다.
-func (c *crawler) fetchHTMLViaPostForm(ctx context.Context, reqURL, errMsgPrefix string) (*goquery.Document, error) {
+func (c *crawler) fetchHTMLViaPostForm(ctx context.Context, reqURL string) (*goquery.Document, error) {
 	// [1단계: URL 분리] '?' 기준으로 엔드포인트와 쿼리스트링을 분리합니다.
 	endpointURL, queryString, ok := strings.Cut(reqURL, "?")
 	if !ok {
-		return nil, apperrors.Newf(apperrors.System, "%s (오류 원인: 대상 URL에서 필수 쿼리스트링을 추출할 수 없어 POST 요청 구성에 실패하였습니다)", errMsgPrefix)
+		return nil, apperrors.New(apperrors.System, "대상 URL에서 필수 쿼리스트링을 추출할 수 없어 POST 요청 구성에 실패하였습니다")
 	}
 
 	// [2단계: 요청 헤더 구성]
@@ -507,15 +507,17 @@ func (c *crawler) fetchHTMLViaPostForm(ctx context.Context, reqURL, errMsgPrefix
 	reqBody := bytes.NewBufferString(queryString)
 
 	// [4단계: POST 요청 전송 및 HTML 파싱]
-	// 구성한 endpointURL, header, reqBody로 HTTP POST 요청을 전송하고, 응답 HTML을 파싱합니다.
-	doc, err := c.Scraper().FetchHTML(ctx, "POST", endpointURL, reqBody, header)
+	// 쌍봉초등학교의 POST 요청은 서버 상태를 변경하지 않는 단순 페이지 조회이므로,
+	// 일시적인 TLS/네트워크 지연 발생 시 RetryFetcher의 지수 백오프 재시도가 동작하도록 허용합니다.
+	reqCtx := fetcher.WithRetryableRequest(ctx)
+	doc, err := c.Scraper().FetchHTML(reqCtx, "POST", endpointURL, reqBody, header)
 	if err != nil {
 		errType := apperrors.UnderlyingType(err)
 		if errType == apperrors.Unknown {
 			errType = apperrors.ExecutionFailed
 		}
 
-		return nil, apperrors.Wrapf(err, errType, "%s (오류 원인: 대상 웹서버 데이터 수집 및 HTML 파싱 과정에서 예외가 발생하였습니다)", errMsgPrefix)
+		return nil, apperrors.Wrap(err, errType, "대상 웹서버 데이터 수집 및 HTML 파싱 과정에서 예외가 발생하였습니다")
 	}
 
 	return doc, nil

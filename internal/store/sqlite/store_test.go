@@ -28,7 +28,7 @@ func setupTestDB(t *testing.T) (*sql.DB, *Store) {
 	store, err := New(db)
 	require.NoError(t, err)
 
-	// 스키마(AutoMigrate) 및 초기화(Vacuum) 수행
+	// 스키마(AutoMigrate) 초기화 수행
 	err = store.Initialize(context.Background())
 	require.NoError(t, err)
 
@@ -251,4 +251,107 @@ func TestStore_CrawlingCursor(t *testing.T) {
 	// 전체 보드(b_1, b_2) 중 가장 늦은 시간은 art_second(b_2)의 시간(1시간 후)이므로,
 	// b_id='' 여도 날짜 서브쿼리는 전체 중 최대 시간(globalCursorDate)을 잡아와야 합니다.
 	assert.True(t, globalCursorDate.After(cursorDate), "글로벌 조회 시 개별 보드를 통틀어 가장 최근 Created_Date를 가져와야 합니다.")
+}
+
+// TestStore_Vacuum는 데이터 삭제 후 Vacuum 메서드가 정상적으로 실행되는지 검증합니다.
+func TestStore_Vacuum(t *testing.T) {
+	t.Parallel()
+	db, store := setupTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+
+	providers := []*config.ProviderConfig{
+		{
+			ID: "p_vac", Site: "NaverCafe",
+			Config: &config.ProviderDetailConfig{
+				ID: "c_vac", Name: "N", URL: "U", ArchiveDays: 7,
+				Boards: []*config.BoardConfig{{ID: "b_1", Name: "B1"}},
+			},
+		},
+	}
+	require.NoError(t, store.SyncProviders(ctx, providers))
+
+	oldDate := time.Now().AddDate(0, 0, -30)
+	_, err := store.SaveArticles(ctx, "p_vac", []*feed.Article{
+		{BoardID: "b_1", ArticleID: "1", Title: "Old", Link: "http://example.com/1", CreatedAt: oldDate},
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, store.PurgeOldArticles(ctx, providers))
+	assert.NoError(t, store.Vacuum(ctx))
+}
+
+// TestStore_GetArticles_SameCreatedDateDeterministicOrder는 동일 날짜(YYYY-MM-DD 00:00:00) 게시글의
+// 결정적 정수 ID 내림차순 정렬, NULL 컬럼(IFNULL), limit=0 및 nil 요소 방어를 검증합니다.
+func TestStore_GetArticles_SameCreatedDateDeterministicOrder(t *testing.T) {
+	t.Parallel()
+	db, store := setupTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+
+	providers := []*config.ProviderConfig{
+		{
+			ID: "p_order", Site: "SsangbongElementarySchool",
+			Config: &config.ProviderDetailConfig{
+				ID: "c_order", Name: "쌍봉초", URL: "https://example.com",
+				Boards: []*config.BoardConfig{{ID: "b_1", Name: "공지사항"}},
+			},
+		},
+	}
+	require.NoError(t, store.SyncProviders(ctx, providers))
+
+	// 동일한 날짜(00:00:00)를 가진 숫자형 ID 게시글을 일부러 뒤섞어 삽입 ("99" vs "100" vs "101")
+	sameDay := time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
+	savedCnt, err := store.SaveArticles(ctx, "p_order", []*feed.Article{
+		nil, // nil 요소가 포함되어도 패닉 없이 건너뛰어야 함
+		{BoardID: "b_1", ArticleID: "100", Title: "글 100", Link: "https://example.com/100", CreatedAt: sameDay},
+		{BoardID: "b_1", ArticleID: "99", Title: "글 99", Link: "https://example.com/99", CreatedAt: sameDay},
+		{BoardID: "b_1", ArticleID: "101", Title: "글 101", Link: "https://example.com/101", CreatedAt: sameDay},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 3, savedCnt)
+
+	// content, author가 실제 SQL NULL인 행도 IFNULL(..., '')로 빈 문자열로 안전하게 조회되어야 함
+	_, err = db.ExecContext(ctx, `
+		UPDATE rss_provider_article SET content = NULL, author = NULL WHERE p_id = 'p_order' AND id = '101'
+	`)
+	require.NoError(t, err)
+
+	// limit == 0이면 즉시 빈 슬라이스 반환
+	emptyRes, err := store.GetArticles(ctx, "p_order", []string{"b_1"}, 0)
+	require.NoError(t, err)
+	assert.Empty(t, emptyRes)
+
+	// 동일 created_date일 때 문자열 사전순("99" > "101")이 아닌 정수 ID 내림차순("101", "100", "99")으로 정렬
+	res, err := store.GetArticles(ctx, "p_order", []string{"b_1"}, 10)
+	require.NoError(t, err)
+	require.Len(t, res, 3)
+	assert.Equal(t, []string{"101", "100", "99"}, []string{res[0].ArticleID, res[1].ArticleID, res[2].ArticleID})
+	assert.Equal(t, "", res[0].Content)
+	assert.Equal(t, "", res[0].Author)
+}
+
+func TestParseCreatedDate(t *testing.T) {
+	t.Parallel()
+
+	t.Run("표준 RFC3339 및 레거시 SQLite DATETIME 포맷을 모두 정상 파싱한다", func(t *testing.T) {
+		validSamples := []string{
+			"2026-03-15T14:30:00Z",
+			"2026-03-15T14:30:00+09:00",
+			"2026-03-15T14:30:00.123456Z",
+			"2026-03-15 14:30:00+09:00",
+			"2026-03-15 14:30:00",
+		}
+		for _, raw := range validSamples {
+			parsed, err := parseCreatedDate(raw)
+			require.NoError(t, err, "입력값: %s", raw)
+			assert.False(t, parsed.IsZero(), "입력값: %s", raw)
+		}
+	})
+
+	t.Run("손상된 날짜 문자열은 에러를 반환한다", func(t *testing.T) {
+		parsed, err := parseCreatedDate("not-a-valid-date")
+		assert.Error(t, err)
+		assert.True(t, parsed.IsZero())
+	})
 }

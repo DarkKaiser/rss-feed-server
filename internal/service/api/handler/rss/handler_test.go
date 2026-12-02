@@ -76,9 +76,14 @@ func TestHasHTMLTags(t *testing.T) {
 			expected: true,
 		},
 		{
-			name:     "img 태그 포함",
+			name:     "블록 태그와 img 태그 함께 포함",
 			content:  `<div><img src="test.jpg" alt="test"></div>`,
 			expected: true,
+		},
+		{
+			name:     "단독 img 태그만 포함 (줄바꿈 치환 대상 유지)",
+			content:  "안녕하세요.\r\n반갑습니다.\r\n<img src=\"test.jpg\" alt=\"test\">",
+			expected: false,
 		},
 		{
 			name:     "의미없는 단순 부등호",
@@ -110,6 +115,11 @@ func TestContentReplacerLogic(t *testing.T) {
 			name:     "순수 텍스트 줄바꿈 변환",
 			content:  "1번줄\n2번줄\r\n3번줄",
 			expected: "1번줄<br/>2번줄<br/>3번줄",
+		},
+		{
+			name:     "텍스트 + 하단 img 태그 조합 시 줄바꿈 변환 유지",
+			content:  "1번줄\r\n2번줄\r\n<img src=\"test.jpg\" alt=\"test\">",
+			expected: "1번줄<br/>2번줄<br/><img src=\"test.jpg\" alt=\"test\">",
 		},
 		{
 			name:     "HTML 태그 포함 시 변환 안함",

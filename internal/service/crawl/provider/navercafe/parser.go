@@ -304,19 +304,22 @@ func (c *crawler) crawlContentViaAPI(ctx context.Context, article *feed.Article)
 
 	article.Content = strings.TrimSpace(strutil.NormalizeMultiline(contentDoc.Text()))
 
-	// contentHtml 내 모든 <img> 태그를 순회하여 이미지를 본문 하단에 순서대로 추가합니다.
-	// src 속성이 없는 <img>(예: 장식용 빈 태그)는 건너뜁니다.
+	// contentHtml 내 모든 <img> 태그를 순회하여 안전한 http/https 이미지만 본문 하단에 순서대로 추가합니다.
 	contentDoc.Find("img").Each(func(i int, s *goquery.Selection) {
 		src, _ := s.Attr("src")
-		if src != "" {
-			if article.Content != "" {
-				article.Content += "\r\n"
-			}
-
-			alt, _ := s.Attr("alt")
-			style, _ := s.Attr("style")
-			article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(src), html.EscapeString(alt), html.EscapeString(style))
+		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+		if !ok {
+			return
 		}
+
+		if article.Content != "" {
+			article.Content += "\r\n"
+		}
+
+		alt, _ := s.Attr("alt")
+		style, _ := s.Attr("style")
+		safeStyle := provider.SanitizeImageStyle(style)
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
 	})
 
 	// -------------------------------------------------------------------------
@@ -415,16 +418,20 @@ func (c *crawler) crawlContentViaPage(ctx context.Context, article *feed.Article
 	// XSS 혹은 스크립트 인젝션 등의 보안 위협을 원천 차단하기 위해 모든 속성 값을 안전하게(EscapeString) 이스케이프 합니다.
 	// -------------------------------------------------------------------------
 	doc.Find("#tbody img").Each(func(i int, s *goquery.Selection) {
-		var src, _ = s.Attr("src")
-		if src != "" {
-			if article.Content != "" {
-				article.Content += "\r\n"
-			}
-
-			var alt, _ = s.Attr("alt")
-			var style, _ = s.Attr("style")
-			article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(src), html.EscapeString(alt), html.EscapeString(style))
+		src, _ := s.Attr("src")
+		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+		if !ok {
+			return
 		}
+
+		if article.Content != "" {
+			article.Content += "\r\n"
+		}
+
+		alt, _ := s.Attr("alt")
+		style, _ := s.Attr("style")
+		safeStyle := provider.SanitizeImageStyle(style)
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
 	})
 
 	return nil
@@ -511,16 +518,20 @@ func (c *crawler) crawlContentViaSearch(ctx context.Context, article *feed.Artic
 	// HTML 렌더링 시 XSS 공격 등 각종 보안 취약점을 차단하기 위해 속성 값을 모두 안전하게 이스케이프(EscapeString) 처리합니다.
 	// -------------------------------------------------------------------------
 	doc.Find(fmt.Sprintf("a.thumb_single[href='%s/%s'] img", c.Config().URL, article.ArticleID)).Each(func(i int, s *goquery.Selection) {
-		var src, _ = s.Attr("src")
-		if src != "" {
-			if article.Content != "" {
-				article.Content += "\r\n"
-			}
-
-			var alt, _ = s.Attr("alt")
-			var style, _ = s.Attr("style")
-			article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(src), html.EscapeString(alt), html.EscapeString(style))
+		src, _ := s.Attr("src")
+		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+		if !ok {
+			return
 		}
+
+		if article.Content != "" {
+			article.Content += "\r\n"
+		}
+
+		alt, _ := s.Attr("alt")
+		style, _ := s.Attr("style")
+		safeStyle := provider.SanitizeImageStyle(style)
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
 	})
 
 	return nil

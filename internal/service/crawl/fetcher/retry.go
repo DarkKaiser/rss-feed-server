@@ -28,6 +28,31 @@ const (
 	defaultMaxRetryDelay = 30 * time.Second
 )
 
+type retryableRequestCtxKey struct{}
+
+// WithRetryableRequest 비멱등 HTTP 메서드(예: 단순 조회 목적의 POST 요청)에 대해
+// RetryFetcher의 자동 재시도를 명시적으로 허용하는 컨텍스트를 반환합니다.
+//
+// 주의사항:
+//   - 서버 상태를 변경하지 않는 읽기 전용 요청에만 사용해야 합니다.
+//   - 요청 본문(Body)이 있는 경우 재시도 시 본문 복구를 위해 http.Request.GetBody가 설정되어 있어야 합니다.
+func WithRetryableRequest(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	return context.WithValue(ctx, retryableRequestCtxKey{}, true)
+}
+
+func isRetryableRequest(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+
+	allowed, _ := ctx.Value(retryableRequestCtxKey{}).(bool)
+	return allowed
+}
+
 // RetryFetcher HTTP 요청 실패 시 자동으로 재시도를 수행하는 미들웨어입니다.
 //
 // 주요 특징:
@@ -117,8 +142,9 @@ func (f *RetryFetcher) Do(req *http.Request) (*http.Response, error) {
 	effectiveMaxRetries := f.maxRetries
 
 	// [사전 검증 1] 멱등성 확인
-	// 비멱등 메서드(POST, PATCH)는 재시도 시 데이터 중복 생성/수정 위험이 있으므로 재시도 비활성화!!
-	isIdempotent := isIdempotentMethod(req.Method)
+	// 비멱등 메서드(POST, PATCH)는 재시도 시 데이터 중복 생성/수정 위험이 있으므로 기본적으로 재시도를 비활성화합니다.
+	// 단, 호출자가 WithRetryableRequest(ctx)로 읽기 전용(조회 목적)의 안전한 요청임을 명시한 경우 재시도를 허용합니다.
+	isIdempotent := isIdempotentMethod(req.Method) || isRetryableRequest(req.Context())
 	if !isIdempotent {
 		effectiveMaxRetries = 0
 	}

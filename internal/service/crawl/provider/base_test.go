@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -120,6 +123,9 @@ func TestRun_PanicRecovery(t *testing.T) {
 		Fetcher:    &dummyFetcher{},
 	}, 1)
 
+	testLogger, hook := logrustest.NewNullLogger()
+	base.Logger().Logger = testLogger
+
 	// 의도적으로 패닉을 발생시키는 함수 주입
 	base.SetCrawlArticles(func(ctx context.Context) ([]*feed.Article, map[string]string, string, error) {
 		panic("의도된 런타임 패닉")
@@ -129,6 +135,11 @@ func TestRun_PanicRecovery(t *testing.T) {
 	assert.NotPanics(t, func() {
 		base.Run(context.Background())
 	})
+
+	// 중복 로깅 없이 에러 로그가 정확히 1회만 기록되었는지 검증
+	require.Len(t, hook.Entries, 1)
+	assert.Equal(t, logrus.ErrorLevel, hook.Entries[0].Level)
+	assert.Contains(t, hook.Entries[0].Message, "크롤링 작업 중단: 런타임 패닉 발생 (상세: 의도된 런타임 패닉)")
 }
 
 // prepareExecution 검증: CrawlArticlesFunc가 주입되지 않았을 때 패닉 발생 검증
@@ -142,12 +153,55 @@ func TestPrepareExecution_MissingCrawlArticles(t *testing.T) {
 		Fetcher:    &dummyFetcher{},
 	}, 1)
 
+	testLogger, hook := logrustest.NewNullLogger()
+	base.Logger().Logger = testLogger
+
 	// SetCrawlArticles 호출 누락
 
 	// Run을 호출하면 prepareExecution 내부에서 패닉이 발생하고, Run의 recover에서 잡힘
 	assert.NotPanics(t, func() {
 		base.Run(context.Background())
 	})
+
+	// 원시 *logrus.Entry 구조체 덤프나 중복 로깅 없이 에러 로그 1회만 깔끔하게 기록되는지 검증
+	require.Len(t, hook.Entries, 1)
+	assert.Equal(t, logrus.ErrorLevel, hook.Entries[0].Level)
+	assert.Contains(t, hook.Entries[0].Message, "초기화 실패: CrawlArticles 미주입 (SetCrawlArticles 호출 필요)")
+	assert.NotContains(t, hook.Entries[0].Message, "&{")
+}
+
+func TestRun_PanicRecovery_LogrusEntry(t *testing.T) {
+	t.Parallel()
+
+	base := provider.NewBase(provider.NewCrawlerParams{
+		ProviderID: "test-provider",
+		Config:     &config.ProviderDetailConfig{ID: "test", Name: "테스트사이트"},
+		Fetcher:    &dummyFetcher{},
+	}, 1)
+
+	testLogger, hook := logrustest.NewNullLogger()
+	base.Logger().Logger = testLogger
+
+	// 하위 구현체가 실수로 logger.Panic(*logrus.Entry)을 호출한 상황을 시뮬레이션
+	base.SetCrawlArticles(func(ctx context.Context) ([]*feed.Article, map[string]string, string, error) {
+		base.Logger().Panic("로거 패닉 테스트")
+		return nil, nil, "", nil
+	})
+
+	assert.NotPanics(t, func() {
+		base.Run(context.Background())
+	})
+
+	// recover()가 *logrus.Entry에서 Message만 추출하여 원시 구조체 덤프 없이 에러 로그를 남기는지 검증
+	var errorEntries []logrus.Entry
+	for _, entry := range hook.Entries {
+		if entry.Level == logrus.ErrorLevel {
+			errorEntries = append(errorEntries, entry)
+		}
+	}
+	require.Len(t, errorEntries, 1)
+	assert.Contains(t, errorEntries[0].Message, "크롤링 작업 중단: 런타임 패닉 발생 (상세: 로거 패닉 테스트)")
+	assert.NotContains(t, errorEntries[0].Message, "&{")
 }
 
 func TestExecute_Error(t *testing.T) {
@@ -369,15 +423,15 @@ func TestCrawlArticleContentsConcurrently_Success(t *testing.T) {
 		{ArticleID: "3"},
 	}
 
-	callCount := 0
+	var callCount atomic.Int32
 	err := base.CrawlArticleContentsConcurrently(context.Background(), articles, 2, func(ctx context.Context, article *feed.Article) error {
-		callCount++
+		callCount.Add(1)
 		article.Content = "테스트 본문"
 		return nil
 	})
 
 	assert.NoError(t, err)
-	assert.Equal(t, 3, callCount, "각 파싱 함수는 게시글 수 만큼 정확히 3번 호출되어야 합니다.")
+	assert.Equal(t, int32(3), callCount.Load(), "각 파싱 함수는 게시글 수 만큼 정확히 3번 호출되어야 합니다.")
 	
 	for _, a := range articles {
 		assert.Equal(t, "테스트 본문", a.Content)
@@ -395,14 +449,14 @@ func TestCrawlArticleContentsConcurrently_ContentUnavailableShortCircuit(t *test
 
 	articles := []*feed.Article{{ArticleID: "1"}}
 	
-	callCount := 0
+	var callCount atomic.Int32
 	err := base.CrawlArticleContentsConcurrently(context.Background(), articles, 0, func(ctx context.Context, article *feed.Article) error {
-		callCount++
+		callCount.Add(1)
 		return provider.ErrContentUnavailable
 	})
 
 	assert.NoError(t, err, "부분 실패(권한 부족)는 동시성 파이프라인의 에러로 전파되지 않아야 합니다.")
-	assert.Equal(t, 1, callCount, "ErrContentUnavailable 반환 시 무의미한 재시도를 즉시 차단(단락 평가)하여 단 1회만 호출되어야 합니다.")
+	assert.Equal(t, int32(1), callCount.Load(), "ErrContentUnavailable 반환 시 무의미한 재시도를 즉시 차단(단락 평가)하여 단 1회만 호출되어야 합니다.")
 }
 
 func TestCrawlArticleContentsConcurrently_GoroutinePanicRecovery(t *testing.T) {
