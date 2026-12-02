@@ -18,19 +18,20 @@
 - **다종 웹 채널 자동 크롤링 (플러그인형 Provider 구조)**
   - **네이버 카페 (`NaverCafe`)**: 공식 JSON API 기반 목록 수집, 검색 색인 지연 필터(`crawling_delay_minutes`), 3단계 본문 수집 폴백(API → 모바일 페이지 → 네이버 검색) 지원.
   - **여수시청 (`YeosuCityHall`)**: 4종 게시판 유형(`L_1`, `L_2`, `P`, `C`) 파싱 및 빈 게시판·마지막 페이지·웹사이트 DOM 구조 변경 자동 판별.
-  - **여수 쌍봉초등학교 (`SsangbongElementarySchool`)**: 사이트 보안 정책에 맞춘 `POST` 폼 요청 수집, 2종 게시판 유형(`L_1`, `P_1`), 비공개 학교앨범 썸네일 우회 처리.
+  - **여수 쌍봉초등학교 (`SsangbongElementarySchool`)**: 사이트 보안 정책에 맞춘 `POST` 폼 요청 수집(조회 요청 재시도 허용 `WithRetryableRequest`), 2종 게시판 유형(`L_1`, `P_1`), 비공개 학교앨범 썸네일 우회 처리.
 - **고효율 백그라운드 수집 및 저장소 관리**
   - 초 단위 6필드 Cron 스케줄러(`robfig/cron/v3`)와 중복 실행 방지(`SkipIfStillRunning`) 적용.
   - 커서(Cursor) 기반 증분 수집으로 중복 트래픽 최소화, 게시글 저장 성공 시에만 커서를 전진시켜 데이터 유실 방지.
-  - 서버 기동 시 설정과 DB 마스터 자동 동기화(`SyncProviders`), 보관 기한 초과 게시글 자동 삭제(`PurgeOldArticles`), `VACUUM` 최적화 수행.
-- **복원력 및 동시성 제어**
+  - 서버 기동 시 `Initialize`(마이그레이션) → `SyncProviders`(마스터 동기화) → `PurgeOldArticles`(만료 삭제) → `Vacuum`(공간 회수·단편화 최적화) 순차 실행 및 동일 날짜 게시글의 결정적 정렬 보장.
+- **복원력, 동시성 제어 및 콘텐츠 보안**
   - 7단계 책임 연쇄 HTTP `Fetcher`(로깅, User-Agent, 지수 백오프+Jitter 재시도, MIME/상태코드 검증, 10MB 본문 제한, Transport 캐시) 및 자동 인코딩 변환(EUC-KR/UTF-8) `Scraper` 내장.
   - `errgroup` Worker Pool 기반 병렬 본문 수집(사이트별 동시성 제한) 및 영구 접근 불가(`ErrContentUnavailable`) 시 즉시 재시도 단락(Short-circuit).
-  - 개별 크롤러 패닉 격리, 사이클별 10분 타임아웃, `SIGINT`/`SIGTERM` 수신 시 최대 30초 Graceful Shutdown 지원.
+  - 본문 이미지 `src` URL 스킴 및 `style` 속성 새니타이징(`SanitizeImageURL`/`SanitizeImageStyle`)으로 잠재적 XSS 차단.
+  - 개별 크롤러 패닉 격리(단일 로깅 및 안전한 메시지 추출), 사이클별 10분 타임아웃, `SIGINT`/`SIGTERM` 수신 시 최대 30초 Graceful Shutdown 지원.
 - **표준 RSS 2.0 서빙 및 웹 대시보드**
   - `GET /`에서 구독 주소·게시판 목록·수집 주기·보관 기간을 한눈에 볼 수 있는 HTML 대시보드 제공.
-  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공.
-  - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, CORS, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
+  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(순수 텍스트·이미지 첨부 본문의 줄바꿈 `<br/>` 자동 보정).
+  - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
 - **오류 관측 및 외부 알림 연동 (`notify-server`)**
   - 크롤링 장애, DOM 구조 변경, DB·서버 내부 오류 발생 시 사이트·채널 컨텍스트가 포함된 에러 알림을 비동기로 전송.
 
@@ -65,7 +66,7 @@ flowchart LR
 
 ## 🗄 데이터베이스 스키마
 
-단일 파일 기반 `SQLite3`(`?_fk=1&_journal_mode=WAL&_busy_timeout=5000`)를 사용하며, 서버 기동 시 테이블과 인덱스를 자동으로 마이그레이션합니다.
+단일 파일 기반 `SQLite3`(`?_fk=1&_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate`, 단일 커넥션 풀 `MaxOpenConns=1`)를 사용하여 동시 쓰기 잠금(`database is locked`)을 원천 방지하며, 서버 기동 시 테이블과 인덱스를 자동으로 마이그레이션합니다.
 
 ```mermaid
 erDiagram
@@ -176,7 +177,7 @@ SSL/TLS 인증서 연동 및 Jenkins 파이프라인 상세는 [docs/deployment.
 
 ## 🧪 개발 및 테스트
 
-전체 패키지 기준 테스트 커버리지 **86.7%**(`errors`·`feed`·`httputil`·`crawl` 100%, `fetcher` 96.2%, `config`·`middleware` 95.8%)를 유지하고 있습니다.
+테스트 대상 패키지 기준 전체 커버리지 **90.4%**(`errors`·`feed`·`httputil`·`crawl` 100%, `fetcher` 96.2%, `config`·`middleware` 95.8%, `scraper` 90.9%, `api` 90.7%, `provider` 90.3%)를 유지하고 있습니다.
 
 ```bash
 # 전체 테스트 및 커버리지 리포트

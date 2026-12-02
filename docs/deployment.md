@@ -84,6 +84,10 @@ docker run -d --name rss-feed-server \
   darkkaiser/rss-feed-server:latest
 ```
 
+- **컨테이너 운영 참고**:
+  - `-e TZ=Asia/Seoul`을 반드시 지정해야 한국 기준 당일 게시글 시각(`HH:MM`) 파싱 및 보관 기한 계산이 정확하게 동작합니다.
+  - 서버가 주기적(예: 매일 1회)으로 재시작되는 환경에서는 부팅 시마다 `Initialize`(마이그레이션) → `SyncProviders`(설정 동기화) → `PurgeOldArticles`(만료 삭제) → `Vacuum`(공간 회수)이 자동으로 순차 수행되어 DB 크기와 단편화가 항상 최적으로 유지됩니다.
+
 ## 4. SSL / TLS 인증서 연동
 
 운영 환경에서는 Nginx Proxy Manager가 발급·갱신하는 Let's Encrypt 인증서 디렉토리를 읽기 전용(`:ro`)으로 마운트하여 HTTPS(`ws.tls_server: true`)를 제공합니다.
