@@ -12,7 +12,7 @@ flowchart LR
         SB["쌍봉초등학교 홈페이지 (HTML POST)"]
     end
 
-    subgraph Server["RSS Feed Server (Go 1.24)"]
+    subgraph Server["RSS Feed Server (Go 1.25)"]
         MAIN["main.go (초기화 / Graceful Shutdown)"]
         CFG["config (koanf + validator)"]
         CRON["crawl.Service (robfig/cron v3)"]
@@ -83,7 +83,7 @@ rss-feed-server/
 │   ├── store/sqlite/            # SQLite 연결(Open), 스키마 마이그레이션, CRUD, 만료 정리
 │   └── version/                 # -ldflags 빌드 메타데이터 및 runtime/debug 보강
 ├── secrets/                     # 운영 설정 및 사설 CA 인증서 Git 서브모듈
-├── Dockerfile                   # 멀티스테이지 빌드 (golang:1.24.0-bullseye -> debian:bullseye-slim)
+├── Dockerfile                   # 멀티스테이지 빌드 (golang:1.25-bookworm -> debian:bookworm-slim)
 ├── docker-entrypoint.sh         # 컨테이너 기동 시 바이너리·설정 배치 및 JSON 검증
 └── Jenkinsfile                  # CI/CD 빌드·테스트·배포 파이프라인
 ```
