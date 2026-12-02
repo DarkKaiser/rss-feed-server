@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -369,15 +370,15 @@ func TestCrawlArticleContentsConcurrently_Success(t *testing.T) {
 		{ArticleID: "3"},
 	}
 
-	callCount := 0
+	var callCount atomic.Int32
 	err := base.CrawlArticleContentsConcurrently(context.Background(), articles, 2, func(ctx context.Context, article *feed.Article) error {
-		callCount++
+		callCount.Add(1)
 		article.Content = "테스트 본문"
 		return nil
 	})
 
 	assert.NoError(t, err)
-	assert.Equal(t, 3, callCount, "각 파싱 함수는 게시글 수 만큼 정확히 3번 호출되어야 합니다.")
+	assert.Equal(t, int32(3), callCount.Load(), "각 파싱 함수는 게시글 수 만큼 정확히 3번 호출되어야 합니다.")
 	
 	for _, a := range articles {
 		assert.Equal(t, "테스트 본문", a.Content)
@@ -395,14 +396,14 @@ func TestCrawlArticleContentsConcurrently_ContentUnavailableShortCircuit(t *test
 
 	articles := []*feed.Article{{ArticleID: "1"}}
 	
-	callCount := 0
+	var callCount atomic.Int32
 	err := base.CrawlArticleContentsConcurrently(context.Background(), articles, 0, func(ctx context.Context, article *feed.Article) error {
-		callCount++
+		callCount.Add(1)
 		return provider.ErrContentUnavailable
 	})
 
 	assert.NoError(t, err, "부분 실패(권한 부족)는 동시성 파이프라인의 에러로 전파되지 않아야 합니다.")
-	assert.Equal(t, 1, callCount, "ErrContentUnavailable 반환 시 무의미한 재시도를 즉시 차단(단락 평가)하여 단 1회만 호출되어야 합니다.")
+	assert.Equal(t, int32(1), callCount.Load(), "ErrContentUnavailable 반환 시 무의미한 재시도를 즉시 차단(단락 평가)하여 단 1회만 호출되어야 합니다.")
 }
 
 func TestCrawlArticleContentsConcurrently_GoroutinePanicRecovery(t *testing.T) {
