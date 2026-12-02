@@ -35,8 +35,10 @@ import (
 // @description
 // @description ## 🚀 사용 안내
 // @description
-// @description - `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리됩니다. (예: `/naver-cafe` = `/naver-cafe.xml`)
-// @description - 지원하지 않는 식별자의 경우 400 Bad Request를 반환합니다.
+// @description - `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다. (예: `/ludypang` = `/ludypang.xml`)
+// @description - 등록되지 않은 식별자의 경우 `404 Not Found`를 반환합니다.
+// @description - IP 기반 Rate Limit(초당 20회, 버스트 40) 초과 시 `429 Too Many Requests`를 반환합니다.
+// @description - 개별 RSS 피드 응답에는 `Cache-Control: public, max-age=60` 헤더가 포함됩니다.
 // @description
 
 // @termsOfService http://swagger.io/terms/
