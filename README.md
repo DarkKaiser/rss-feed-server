@@ -1,7 +1,7 @@
 # RSS Feed Server
 
 <p>
-  <img src="https://img.shields.io/badge/Go-1.24-00ADD8?style=flat&logo=Go&logoColor=white" alt="Go 1.24" />
+  <img src="https://img.shields.io/badge/Go-1.25-00ADD8?style=flat&logo=Go&logoColor=white" alt="Go 1.25" />
   <img src="https://img.shields.io/badge/Echo-v4-02303A?style=flat&logo=Echo&logoColor=white" alt="Echo v4" />
   <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat&logo=SQLite&logoColor=white" alt="SQLite3" />
   <img src="https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat&logo=Docker&logoColor=white" alt="Docker" />
@@ -107,7 +107,7 @@ erDiagram
 
 | 영역 | 기술 / 라이브러리 |
 | :--- | :--- |
-| **Language & Runtime** | Go 1.24 (`golang.org/x/sync`, `golang.org/x/text`, `golang.org/x/time`) |
+| **Language & Runtime** | Go 1.25 (`golang.org/x/sync`, `golang.org/x/text`, `golang.org/x/time`) |
 | **Web & RSS** | Echo v4 (`labstack/echo/v4`), Gorilla Feeds (`gorilla/feeds`) |
 | **Config & Validation** | Koanf v2 (`knadh/koanf/v2`), Validator v10 (`go-playground/validator/v10`) |
 | **Crawling & Parsing** | GoQuery (`PuerkitoBio/goquery`), Cron v3 (`robfig/cron/v3`) |

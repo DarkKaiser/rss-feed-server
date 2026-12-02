@@ -4,7 +4,7 @@
 
 ## 1. 사전 요구 사항
 
-- **로컬 개발**: Go `1.24` 이상, CGO 활성화 환경(SQLite3 드라이버 `github.com/mattn/go-sqlite3` 빌드용 GCC 등)
+- **로컬 개발**: Go `1.25` 이상, CGO 활성화 환경(SQLite3 드라이버 `github.com/mattn/go-sqlite3` 빌드용 GCC 등)
 - **문서/코드 생성 도구 (선택)**:
   ```bash
   go install golang.org/x/tools/cmd/stringer@v0.42.0
@@ -44,12 +44,12 @@ swag init -g cmd/rss-feed-server/main.go
 ## 3. Docker 빌드 및 실행
 
 ### 3.1 멀티스테이지 빌드 구조 ([Dockerfile](../Dockerfile))
-1. **Builder 스테이지 (`golang:1.24.0-bullseye`)**
+1. **Builder 스테이지 (`golang:1.25-bookworm`)**
    - `secrets/CA/Sectigo_RSA_Domain_Validation_Secure_Server_CA.crt`를 OS 신뢰 인증서 저장소에 등록(`update-ca-certificates`).
    - `go generate ./...` 및 `swag init -g cmd/rss-feed-server/main.go` 실행.
    - `go test ./... -v -coverprofile=coverage.out`로 빌드 전 테스트 검증.
    - `CGO_ENABLED=1`로 리눅스 바이너리를 빌드하고 `-ldflags`로 버전, Git 커밋 해시, 트리 상태, 빌드 일시·번호를 주입.
-2. **Production 스테이지 (`debian:bullseye-slim`)**
+2. **Production 스테이지 (`debian:bookworm-slim`)**
    - 최소 패키지(`ca-certificates`, `tzdata`, `wget`, `jq`)만 설치하고 비루트 사용자 `appuser`(UID/GID `1000`)로 실행.
    - 빌드된 바이너리와 `secrets/rss-feed-server.운영.json`을 `/docker-entrypoint/dist/`에 배치하고 포트 `3443` 노출.
 

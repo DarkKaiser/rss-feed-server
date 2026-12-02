@@ -1,7 +1,7 @@
 # ------------------------------------------
 # 1. Build Image
 # ------------------------------------------
-FROM golang:1.24.0-bullseye AS builder
+FROM golang:1.25-bookworm AS builder
 
 # 빌드 메타데이터 인자
 ARG APP_NAME=rss-feed-server
@@ -59,7 +59,7 @@ RUN CGO_ENABLED=1 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath \
 # ------------------------------------------
 # 2. Production Image
 # ------------------------------------------
-FROM debian:bullseye-slim
+FROM debian:bookworm-slim
 
 # 빌드 메타데이터 인자
 ARG APP_NAME=rss-feed-server
