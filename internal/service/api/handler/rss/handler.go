@@ -1,9 +1,11 @@
 package rss
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	_ "github.com/darkkaiser/rss-feed-server/internal/service/api/model/response"
 	"github.com/gorilla/feeds"
 	"github.com/labstack/echo/v4"
+	"golang.org/x/net/html"
 )
 
 // component RSS 핸들러의 로깅용 컴포넌트 이름
@@ -30,25 +33,76 @@ var (
 	// 참고: <img> 태그는 크롤러가 순수 텍스트 본문 하단에 직접 덧붙이는 인라인 요소이므로,
 	// <img> 존재만으로 줄바꿈(<br/>) 치환을 생략하면 텍스트 본문이 한 줄로 뭉개집니다. 따라서 판별 대상에서 제외합니다.
 	htmlTagRegex = regexp.MustCompile(`(?i)<(?:br|p|div|table|ul|ol|li|h[1-6])[^>]*>`)
-
-	// imgTagRegex 본문 내 <img> 태그를 탐색하는 정규표현식입니다.
-	imgTagRegex = regexp.MustCompile(`(?i)<img\b[^>]*>`)
-
-	// imgStyleAttrRegex <img> 태그 내부의 인라인 style 속성을 제거하기 위한 정규표현식입니다.
-	// 일부 RSS 리더 앱(예: Plenary)에서 <img style="..."> 인라인 스타일 파싱 시 무한로딩이 발생하는 문제를 방어합니다.
-	imgStyleAttrRegex = regexp.MustCompile(`(?i)\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
 )
 
-// stripImageInlineStyles 본문 내 <img> 태그에 포함된 인라인 style 속성을 모두 제거합니다.
-// 이미 DB에 저장된 기존 게시글에서도 RSS 출력 시점에 일괄 방어하기 위해 사용합니다.
+// isHTMLTagBoundary HTML 태그 이름 직후에 올 수 있는 구분자(공백, '/', '>')인지 판별합니다.
+func isHTMLTagBoundary(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\r' || b == '\n' || b == '\f' || b == '/' || b == '>'
+}
+
+// stripImageInlineStyles 본문 내 <img> 태그에 포함된 인라인 style 속성을 HTML 토크나이저로 안전하게 제거합니다.
+// 일부 RSS 리더 앱(예: Plenary)에서 <img style="..."> 인라인 스타일 파싱 시 무한로딩이 발생하는 문제를 방어하며,
+// 이미 DB에 저장된 기존 게시글에서도 RSS 출력 시점에 일괄 적용됩니다.
+// 정규식 치환 대신 HTML 토크나이저를 사용하여 alt 등 다른 속성 값 내부의 "style=..." 문자열 오탐을 방지합니다.
 func stripImageInlineStyles(content string) string {
 	if !strings.Contains(content, "<") {
 		return content
 	}
 
-	return imgTagRegex.ReplaceAllStringFunc(content, func(tag string) string {
-		return imgStyleAttrRegex.ReplaceAllString(tag, "")
-	})
+	z := html.NewTokenizer(strings.NewReader(content))
+	var sb strings.Builder
+	sb.Grow(len(content))
+
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			if z.Err() != io.EOF {
+				return content
+			}
+			break
+		}
+
+		raw := z.Raw()
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			sb.Write(raw)
+			continue
+		}
+
+		// <img 태그가 아닌 경우 Token 파싱 없이 원본 바이트를 그대로 보존합니다.
+		if len(raw) < 5 || raw[0] != '<' || !bytes.EqualFold(raw[1:4], []byte("img")) || !isHTMLTagBoundary(raw[4]) {
+			sb.Write(raw)
+			continue
+		}
+
+		// z.Raw()는 토크나이저 내부 버퍼를 참조하므로 z.Token() 호출 전 복사해 둡니다.
+		rawCopy := append([]byte(nil), raw...)
+		tok := z.Token()
+
+		hasStyle := false
+		for _, attr := range tok.Attr {
+			if strings.EqualFold(attr.Key, "style") {
+				hasStyle = true
+				break
+			}
+		}
+		if !hasStyle {
+			sb.Write(rawCopy)
+			continue
+		}
+
+		filtered := make([]html.Attribute, 0, len(tok.Attr)-1)
+		for _, attr := range tok.Attr {
+			if strings.EqualFold(attr.Key, "style") {
+				continue
+			}
+			filtered = append(filtered, attr)
+		}
+		tok.Attr = filtered
+		tok.Data = string(rawCopy[1:4])
+		sb.WriteString(tok.String())
+	}
+
+	return sb.String()
 }
 
 // providerCache 단일 RSS 프로바이더의 원본 설정과 런타임 조회를 위한 파생 데이터를 묶은 구조체입니다.
