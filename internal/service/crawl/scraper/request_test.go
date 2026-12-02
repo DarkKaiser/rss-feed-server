@@ -11,6 +11,7 @@ import (
 	"time"
 
 	apperrors "github.com/darkkaiser/rss-feed-server/internal/errors"
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher/mocks"
 	applog "github.com/darkkaiser/notify-server/pkg/log"
 	"github.com/sirupsen/logrus"
@@ -160,6 +161,34 @@ func TestExecuteRequest_Comprehensive(t *testing.T) {
 			wantErr:     true,
 			errType:     apperrors.Unavailable,
 			errContains: []string{"네트워크 오류"},
+		},
+		{
+			name: "Error: HTTP 401 Status Error from Fetcher (Debug Level Log)",
+			params: requestParams{
+				Method: "GET",
+				URL:    "http://example.com/private",
+			},
+			mockResp: mockResponse{
+				err: &fetcher.HTTPStatusError{
+					StatusCode: http.StatusUnauthorized,
+					Status:     "401 Unauthorized",
+					URL:        "http://example.com/private",
+					Cause:      apperrors.New(apperrors.Unauthorized, "unauthorized"),
+				},
+			},
+			wantErr:     true,
+			errType:     apperrors.Unauthorized,
+			errContains: []string{"HTTP 요청 실패", "401"},
+			checkLog: func(t *testing.T, hook *test.Hook) {
+				foundDebug := false
+				for _, entry := range hook.AllEntries() {
+					assert.NotEqual(t, logrus.ErrorLevel, entry.Level, "401 클라이언트 오류는 Error 레벨로 로깅되면 안 됩니다")
+					if entry.Level == logrus.DebugLevel && strings.Contains(entry.Message, "HTTP 클라이언트 오류 응답") {
+						foundDebug = true
+					}
+				}
+				assert.True(t, foundDebug, "Expected debug log for 401 client rejection")
+			},
 		},
 		{
 			name: "Error: Context Cancelled Pre-Request",

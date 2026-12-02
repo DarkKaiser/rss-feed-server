@@ -29,7 +29,7 @@ func TestCheckResponseStatus_StatusCodeMapping(t *testing.T) {
 
 		// Client Errors (4xx)
 		{"400 Bad Request", http.StatusBadRequest, apperrors.InvalidInput, "Bad Request"},
-		{"401 Unauthorized", http.StatusUnauthorized, apperrors.Forbidden, "Unauthorized"},
+		{"401 Unauthorized", http.StatusUnauthorized, apperrors.Unauthorized, "Unauthorized"},
 		{"403 Forbidden", http.StatusForbidden, apperrors.Forbidden, "Forbidden"},
 		{"404 Not Found", http.StatusNotFound, apperrors.NotFound, "Not Found"},
 		{"405 Method Not Allowed", http.StatusMethodNotAllowed, apperrors.ExecutionFailed, "Method Not Allowed"},

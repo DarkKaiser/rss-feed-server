@@ -1,6 +1,7 @@
 package fetcher
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -60,16 +61,36 @@ func (f *LoggingFetcher) Do(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		fields["error"] = err.Error()
 
-		// 에러가 발생했더라도 응답 객체가 있을 수 있음 (예: 상태 코드 에러, 리다이렉트 에러)
+		var statusCode int
+
+		// 에러가 발생했더라도 응답 객체 또는 HTTPStatusError에서 상태 코드를 추출해 기록합니다.
 		if resp != nil {
+			statusCode = resp.StatusCode
 			fields["status"] = resp.Status
 			fields["status_code"] = resp.StatusCode
+		} else {
+			var statusErr *HTTPStatusError
+			if errors.As(err, &statusErr) {
+				statusCode = statusErr.StatusCode
+				fields["status"] = statusErr.Status
+				fields["status_code"] = statusErr.StatusCode
+			}
 		}
 
-		applog.WithComponent(component).
+		entry := applog.WithComponent(component).
 			WithContext(req.Context()).
-			WithFields(fields).
-			Error("HTTP 요청 실패: 요청 처리 중 에러 발생")
+			WithFields(fields)
+
+		// HTTP 4xx(408/429 제외) 클라이언트·권한 거절 응답은 비공개 게시글 접근 등 예상 가능한 시나리오일 수 있으므로
+		// 실제 시스템/네트워크 장애(Error)와 구분하여 Warn 레벨로 기록합니다.
+		if statusCode >= http.StatusBadRequest &&
+			statusCode < http.StatusInternalServerError &&
+			statusCode != http.StatusRequestTimeout &&
+			statusCode != http.StatusTooManyRequests {
+			entry.Warn("HTTP 요청 거부: 클라이언트 오류 응답")
+		} else {
+			entry.Error("HTTP 요청 실패: 요청 처리 중 에러 발생")
+		}
 
 		return resp, err
 	}
