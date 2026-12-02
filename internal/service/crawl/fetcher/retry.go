@@ -100,7 +100,7 @@ func NewRetryFetcher(delegate Fetcher, maxRetries int, minRetryDelay time.Durati
 // 재시도 제외:
 //   - 컨텍스트 취소 (context.Canceled)
 //   - 4xx 클라이언트 에러 (400, 401, 403, 404 등)
-//   - 비즈니스 로직 에러 (apperrors.ExecutionFailed, InvalidInput, Forbidden, NotFound)
+//   - 비즈니스 로직 에러 (apperrors.ExecutionFailed, InvalidInput, Unauthorized, Forbidden, NotFound)
 //
 // 매개변수:
 //   - req: 처리할 HTTP 요청 객체
@@ -499,7 +499,7 @@ func normalizeRetryDelays(minRetryDelay, maxRetryDelay time.Duration) (time.Dura
 //   - SSL/TLS 인증서 오류: 영구적 보안 문제
 //   - URL 형식 오류: 잘못된 URL 스킴, 제어 문자 등
 //   - 리다이렉트 제한 초과: 무한 리다이렉트 방지
-//   - 비즈니스 로직 에러: ExecutionFailed, InvalidInput, Forbidden, NotFound
+//   - 비즈니스 로직 에러: ExecutionFailed, InvalidInput, Unauthorized, Forbidden, NotFound
 //
 // 매개변수:
 //   - err: 판단할 에러 객체
@@ -589,6 +589,7 @@ func isRetriable(err error) bool {
 	// 명확한 비즈니스 로직 에러는 재시도해도 동일한 결과가 나오므로 재시도 제외!
 	if apperrors.Is(err, apperrors.ExecutionFailed /* 서버 내부 비즈니스 로직 실패 */) ||
 		apperrors.Is(err, apperrors.InvalidInput /* 잘못된 요청 파라미터 (400 Bad Request) */) ||
+		apperrors.Is(err, apperrors.Unauthorized /* 인증 실패 (401 Unauthorized) */) ||
 		apperrors.Is(err, apperrors.Forbidden /* 권한 없음 (403 Forbidden) */) ||
 		apperrors.Is(err, apperrors.NotFound /* 리소스 없음 (404 Not Found) */) {
 		return false

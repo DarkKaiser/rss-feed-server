@@ -5,7 +5,7 @@
     ],
     "swagger": "2.0",
     "info": {
-        "description": "네이버 카페, 여수 시청, 여수 쌍봉초등학교 등 다양한 웹 게시판을 자동으로 모니터링하고 크롤링하여 **RSS 피드**를 제공하는 서비스입니다.\n\n각 게시판의 새로운 글을 주기적으로 수집(Polling)하여 자체 데이터베이스에 보관하며, 클라이언트 요청 시 즉시 RSS 2.0 규격의 XML 문서를 생성하여 반환합니다.\n\n## 📌 핵심 기능\n\n1. **통합 RSS 피드 제공**: 여러 형태의 웹 게시판들을 RSS 2.0 표준 규격으로 일원화하여 서빙합니다.\n2. **피드 목록 요약 페이지**: 서비스 중인 전체 RSS 피드 목록을 HTML 화면(`GET /`)으로 제공합니다.\n3. **백그라운드 크롤링 엔진**: 설정된 스케줄에 따라 게시글을 미리 수집하므로, 요청 시 별도 외부 서버 조회 없이 빠르게 응답합니다.\n4. **표준 에러 응답 포맷**: 모든 에러 응답은 `{\"result_code\": \u003cHTTP 상태 코드\u003e, \"message\": \"\u003c에러 메시지\u003e\"}` JSON 형식을 따릅니다.\n\n## 🚀 사용 안내\n\n- `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리됩니다. (예: `/naver-cafe` = `/naver-cafe.xml`)\n- 지원하지 않는 식별자의 경우 400 Bad Request를 반환합니다.\n",
+        "description": "네이버 카페, 여수 시청, 여수 쌍봉초등학교 등 다양한 웹 게시판을 자동으로 모니터링하고 크롤링하여 **RSS 피드**를 제공하는 서비스입니다.\n\n각 게시판의 새로운 글을 주기적으로 수집(Polling)하여 자체 데이터베이스에 보관하며, 클라이언트 요청 시 즉시 RSS 2.0 규격의 XML 문서를 생성하여 반환합니다.\n\n## 📌 핵심 기능\n\n1. **통합 RSS 피드 제공**: 여러 형태의 웹 게시판들을 RSS 2.0 표준 규격으로 일원화하여 서빙합니다.\n2. **피드 목록 요약 페이지**: 서비스 중인 전체 RSS 피드 목록을 HTML 화면(`GET /`)으로 제공합니다.\n3. **백그라운드 크롤링 엔진**: 설정된 스케줄에 따라 게시글을 미리 수집하므로, 요청 시 별도 외부 서버 조회 없이 빠르게 응답합니다.\n4. **표준 에러 응답 포맷**: 모든 에러 응답은 `{\"result_code\": \u003cHTTP 상태 코드\u003e, \"message\": \"\u003c에러 메시지\u003e\"}` JSON 형식을 따릅니다.\n\n## 🚀 사용 안내\n\n- `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다. (예: `/ludypang` = `/ludypang.xml`)\n- 등록되지 않은 식별자의 경우 `404 Not Found`를 반환합니다.\n- IP 기반 Rate Limit(초당 20회, 버스트 40) 초과 시 `429 Too Many Requests`를 반환합니다.\n- 개별 RSS 피드 응답에는 `Cache-Control: public, max-age=60` 헤더가 포함됩니다.\n",
         "title": "RSS Feed Server API",
         "termsOfService": "http://swagger.io/terms/",
         "contact": {
@@ -24,7 +24,7 @@
     "paths": {
         "/": {
             "get": {
-                "description": "현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 페이지로 제공합니다.\n각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기 등을 한눈에 확인할 수 있습니다.",
+                "description": "현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 대시보드 페이지로 제공합니다.\n각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기, 보관 기간 등을 한눈에 확인할 수 있습니다.",
                 "produces": [
                     "text/html"
                 ],
@@ -39,6 +39,12 @@
                             "type": "string"
                         }
                     },
+                    "429": {
+                        "description": "요청 속도 제한 초과 (Rate Limit)",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "서버 내부 오류 (템플릿 렌더링 실패 등)",
                         "schema": {
@@ -50,9 +56,9 @@
         },
         "/{id}": {
             "get": {
-                "description": "지정된 식별자(id)에 해당하는 게시판의 최신 게시글을 RSS 2.0 규격의 XML 형식으로 반환합니다.\nRSS 리더 앱(Feedly, Inoreader 등)의 구독 주소로 직접 사용할 수 있습니다.\n\n**식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리됩니다.",
+                "description": "지정된 식별자(id)에 해당하는 게시판의 최신 게시글을 RSS 2.0 규격의 XML 형식으로 반환합니다.\nRSS 리더 앱(Feedly, Inoreader 등)의 구독 주소로 직접 사용할 수 있습니다.\n\n**식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다.",
                 "produces": [
-                    "application/xml"
+                    "application/rss+xml"
                 ],
                 "tags": [
                     "RSS"
@@ -61,8 +67,8 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "example": "naver-cafe",
-                        "description": "RSS 피드 고유 식별자",
+                        "example": "yeosu-cityhall-news",
+                        "description": "RSS 피드 고유 식별자 (.xml 확장자 선택 가능)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -73,10 +79,22 @@
                         "description": "RSS 2.0 규격 XML 문서 (\u003crss version=\\\"2.0\\\"\u003e\u003cchannel\u003e...\u003c/channel\u003e\u003c/rss\u003e)",
                         "schema": {
                             "type": "string"
+                        },
+                        "headers": {
+                            "Cache-Control": {
+                                "type": "string",
+                                "description": "클라이언트 캐시 제어 (public, max-age=60)"
+                            }
                         }
                     },
-                    "400": {
-                        "description": "유효하지 않은 피드 식별자 (등록되지 않은 ID)",
+                    "404": {
+                        "description": "등록되지 않은 피드 식별자",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "요청 속도 제한 초과 (Rate Limit)",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
                         }
@@ -98,12 +116,12 @@
                 "message": {
                     "description": "Message 에러 메시지",
                     "type": "string",
-                    "example": "요청한 RSS 피드(ID:naver-cafe)를 찾을 수 없습니다."
+                    "example": "요청하신 식별자(unknown-feed)에 해당하는 RSS 피드 제공자 정보를 찾을 수 없습니다. 올바른 주소인지 확인해 주시기 바랍니다."
                 },
                 "result_code": {
-                    "description": "ResultCode HTTP 상태 코드 (예: 400, 401, 500)",
+                    "description": "ResultCode HTTP 상태 코드 (예: 400, 404, 429, 500)",
                     "type": "integer",
-                    "example": 400
+                    "example": 404
                 }
             }
         }

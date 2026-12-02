@@ -11,6 +11,7 @@ import (
 	"time"
 
 	apperrors "github.com/darkkaiser/rss-feed-server/internal/errors"
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher/mocks"
 	applog "github.com/darkkaiser/notify-server/pkg/log"
 	"github.com/stretchr/testify/assert"
@@ -399,6 +400,43 @@ func TestScraper_createAndSendRequest_Comprehensive(t *testing.T) {
 			wantErr:     true,
 			errType:     apperrors.Unavailable,
 			errContains: []string{"네트워크 오류"},
+		},
+		{
+			name: "Error - HTTP 401 Status Error (Not Wrapped as Network Error)",
+			params: requestParams{
+				Method: "GET",
+				URL:    "http://example.com/private",
+			},
+			mockSetup: func(m *mocks.MockFetcher) {
+				m.On("Do", mock.Anything).Return(nil, &fetcher.HTTPStatusError{
+					StatusCode:  http.StatusUnauthorized,
+					Status:      "401 Unauthorized",
+					URL:         "http://example.com/private",
+					BodySnippet: `{"reason":"login required"}`,
+					Cause:       apperrors.New(apperrors.Unauthorized, "unauthorized"),
+				})
+			},
+			wantErr:     true,
+			errType:     apperrors.Unauthorized,
+			errContains: []string{"HTTP 요청 실패", "401"},
+		},
+		{
+			name: "Error - HTTP 500 Status Error from Fetcher",
+			params: requestParams{
+				Method: "GET",
+				URL:    "http://example.com/500",
+			},
+			mockSetup: func(m *mocks.MockFetcher) {
+				m.On("Do", mock.Anything).Return(nil, &fetcher.HTTPStatusError{
+					StatusCode: http.StatusInternalServerError,
+					Status:     "500 Internal Server Error",
+					URL:        "http://example.com/500",
+					Cause:      apperrors.New(apperrors.Unavailable, "server error"),
+				})
+			},
+			wantErr:     true,
+			errType:     apperrors.Unavailable,
+			errContains: []string{"HTTP 요청 실패", "500"},
 		},
 	}
 

@@ -163,6 +163,7 @@ func TestIsRetriable(t *testing.T) {
 		// [Category 7: App Errors - Non-Retriable Types]
 		{"AppError - ExecutionFailed", apperrors.New(apperrors.ExecutionFailed, "failed"), false},
 		{"AppError - InvalidInput", apperrors.New(apperrors.InvalidInput, "invalid"), false},
+		{"AppError - Unauthorized", apperrors.New(apperrors.Unauthorized, "unauthorized"), false},
 		{"AppError - Forbidden", apperrors.New(apperrors.Forbidden, "forbidden"), false},
 		{"AppError - NotFound", apperrors.New(apperrors.NotFound, "not found"), false},
 

@@ -3,11 +3,13 @@ package scraper
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"time"
 
 	applog "github.com/darkkaiser/notify-server/pkg/log"
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 )
 
 // requestParams HTTP 요청의 전체 처리 과정(생성, 전송, 검증, 본문 읽기)에 필요한 파라미터들을 묶은 구조체입니다.
@@ -97,9 +99,17 @@ func (s *scraper) executeRequest(ctx context.Context, params requestParams) (res
 	// [단계 1] HTTP 요청 생성 및 전송
 	httpResp, err := s.createAndSendRequest(ctx, params)
 	if err != nil {
-		logger.WithError(err).
-			WithField("duration_ms", time.Since(start).Milliseconds()).
-			Error("[실패]: HTTP 요청 전송 실패")
+		logEntry := logger.WithError(err).
+			WithField("duration_ms", time.Since(start).Milliseconds())
+
+		var statusErr *fetcher.HTTPStatusError
+		if errors.As(err, &statusErr) && isClientRejectionStatus(statusErr.StatusCode) {
+			// HTTP 4xx(408/429 제외) 클라이언트·권한 거절 응답은 상위 Provider에서 폴백·스킵 처리될 수 있으며,
+			// 하위 LoggingFetcher에서 이미 Warn 레벨로 기록되므로 중복 Error 노이즈를 막기 위해 Debug로 낮춥니다.
+			logEntry.Debug("[실패]: HTTP 클라이언트 오류 응답")
+		} else {
+			logEntry.Error("[실패]: HTTP 요청 전송 실패")
+		}
 
 		return fetchResult{}, logger, err
 	}
@@ -121,9 +131,14 @@ func (s *scraper) executeRequest(ctx context.Context, params requestParams) (res
 		// 하지만, 실제 리소스 해제(Close)는 상단에 예약된 defer를 통해 함수 종료 시점에 실행됩니다.
 		// 따라서 호출자인 이 시점에서는 별도의 드레인이나 Close 처리가 필요하지 않습니다.
 
-		logger.WithError(err).
-			WithField("duration_ms", time.Since(start).Milliseconds()).
-			Error("[실패]: HTTP 응답 유효성 검증 실패")
+		logEntry := logger.WithError(err).
+			WithField("duration_ms", time.Since(start).Milliseconds())
+
+		if isClientRejectionStatus(httpResp.StatusCode) {
+			logEntry.Debug("[실패]: HTTP 클라이언트 오류 응답 검증 실패")
+		} else {
+			logEntry.Error("[실패]: HTTP 응답 유효성 검증 실패")
+		}
 
 		return fetchResult{}, logger, err
 	}
@@ -171,4 +186,12 @@ func (s *scraper) executeRequest(ctx context.Context, params requestParams) (res
 	}
 
 	return result, logger, nil
+}
+
+// isClientRejectionStatus 재시도 대상(408, 429)을 제외한 4xx 클라이언트·권한 거절 응답인지 판별합니다.
+func isClientRejectionStatus(statusCode int) bool {
+	return statusCode >= http.StatusBadRequest &&
+		statusCode < http.StatusInternalServerError &&
+		statusCode != http.StatusRequestTimeout &&
+		statusCode != http.StatusTooManyRequests
 }

@@ -110,7 +110,10 @@ func checkResponseStatus(resp *http.Response, reconstruct bool, allowedStatusCod
 	case http.StatusNotFound:
 		errType = apperrors.NotFound
 
-	case http.StatusForbidden, http.StatusUnauthorized:
+	case http.StatusUnauthorized:
+		errType = apperrors.Unauthorized
+
+	case http.StatusForbidden:
 		errType = apperrors.Forbidden
 
 	case http.StatusBadRequest:

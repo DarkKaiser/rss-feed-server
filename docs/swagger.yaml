@@ -4,11 +4,12 @@ definitions:
     properties:
       message:
         description: Message 에러 메시지
-        example: 요청한 RSS 피드(ID:naver-cafe)를 찾을 수 없습니다.
+        example: 요청하신 식별자(unknown-feed)에 해당하는 RSS 피드 제공자 정보를 찾을 수 없습니다. 올바른 주소인지 확인해
+          주시기 바랍니다.
         type: string
       result_code:
-        description: 'ResultCode HTTP 상태 코드 (예: 400, 401, 500)'
-        example: 400
+        description: 'ResultCode HTTP 상태 코드 (예: 400, 404, 429, 500)'
+        example: 404
         type: integer
     type: object
 host: rss.darkkaiser.com
@@ -24,8 +25,10 @@ info:
     피드 목록을 HTML 화면(`GET /`)으로 제공합니다.\n3. **백그라운드 크롤링 엔진**: 설정된 스케줄에 따라 게시글을 미리 수집하므로,
     요청 시 별도 외부 서버 조회 없이 빠르게 응답합니다.\n4. **표준 에러 응답 포맷**: 모든 에러 응답은 `{\"result_code\":
     <HTTP 상태 코드>, \"message\": \"<에러 메시지>\"}` JSON 형식을 따릅니다.\n\n## \U0001F680 사용 안내\n\n-
-    `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리됩니다. (예: `/naver-cafe` = `/naver-cafe.xml`)\n-
-    지원하지 않는 식별자의 경우 400 Bad Request를 반환합니다.\n"
+    `/{id}` 또는 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다. (예: `/ludypang` = `/ludypang.xml`)\n-
+    등록되지 않은 식별자의 경우 `404 Not Found`를 반환합니다.\n- IP 기반 Rate Limit(초당 20회, 버스트 40) 초과
+    시 `429 Too Many Requests`를 반환합니다.\n- 개별 RSS 피드 응답에는 `Cache-Control: public, max-age=60`
+    헤더가 포함됩니다.\n"
   license:
     name: MIT License
     url: https://github.com/DarkKaiser/rss-feed-server/blob/master/LICENSE
@@ -36,8 +39,8 @@ paths:
   /:
     get:
       description: |-
-        현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 페이지로 제공합니다.
-        각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기 등을 한눈에 확인할 수 있습니다.
+        현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 대시보드 페이지로 제공합니다.
+        각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기, 보관 기간 등을 한눈에 확인할 수 있습니다.
       produces:
       - text/html
       responses:
@@ -45,6 +48,10 @@ paths:
           description: RSS 피드 목록 HTML 페이지
           schema:
             type: string
+        "429":
+          description: 요청 속도 제한 초과 (Rate Limit)
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
         "500":
           description: 서버 내부 오류 (템플릿 렌더링 실패 등)
           schema:
@@ -58,23 +65,31 @@ paths:
         지정된 식별자(id)에 해당하는 게시판의 최신 게시글을 RSS 2.0 규격의 XML 형식으로 반환합니다.
         RSS 리더 앱(Feedly, Inoreader 등)의 구독 주소로 직접 사용할 수 있습니다.
 
-        **식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리됩니다.
+        **식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다.
       parameters:
-      - description: RSS 피드 고유 식별자
-        example: naver-cafe
+      - description: RSS 피드 고유 식별자 (.xml 확장자 선택 가능)
+        example: yeosu-cityhall-news
         in: path
         name: id
         required: true
         type: string
       produces:
-      - application/xml
+      - application/rss+xml
       responses:
         "200":
           description: RSS 2.0 규격 XML 문서 (<rss version=\"2.0\"><channel>...</channel></rss>)
+          headers:
+            Cache-Control:
+              description: 클라이언트 캐시 제어 (public, max-age=60)
+              type: string
           schema:
             type: string
-        "400":
-          description: 유효하지 않은 피드 식별자 (등록되지 않은 ID)
+        "404":
+          description: 등록되지 않은 피드 식별자
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "429":
+          description: 요청 속도 제한 초과 (Rate Limit)
           schema:
             $ref: '#/definitions/response.ErrorResponse'
         "500":

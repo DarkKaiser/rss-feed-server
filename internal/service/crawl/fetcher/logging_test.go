@@ -97,6 +97,43 @@ func TestLoggingFetcher_Do(t *testing.T) {
 			},
 		},
 		{
+			name:      "HTTP 401 StatusError without Response (Warn Level)",
+			reqURL:    "http://example.com/private",
+			reqMethod: http.MethodGet,
+			mockSetup: func(m *mocks.MockFetcher) {
+				m.On("Do", mock.Anything).Return(nil, &fetcher.HTTPStatusError{
+					StatusCode: http.StatusUnauthorized,
+					Status:     "401 Unauthorized",
+					URL:        "http://example.com/private",
+				})
+			},
+			expectedLevel: logrus.WarnLevel,
+			expectedError: "HTTP 401 (401 Unauthorized) URL: http://example.com/private",
+			validateFields: func(t *testing.T, f logrus.Fields) {
+				assert.Equal(t, http.StatusUnauthorized, f["status_code"])
+				assert.Equal(t, "401 Unauthorized", f["status"])
+				assert.Equal(t, "crawl.fetcher", f["component"])
+			},
+		},
+		{
+			name:      "HTTP 429 StatusError without Response (Error Level)",
+			reqURL:    "http://example.com/rate-limit",
+			reqMethod: http.MethodGet,
+			mockSetup: func(m *mocks.MockFetcher) {
+				m.On("Do", mock.Anything).Return(nil, &fetcher.HTTPStatusError{
+					StatusCode: http.StatusTooManyRequests,
+					Status:     "429 Too Many Requests",
+					URL:        "http://example.com/rate-limit",
+				})
+			},
+			expectedLevel: logrus.ErrorLevel,
+			expectedError: "HTTP 429 (429 Too Many Requests) URL: http://example.com/rate-limit",
+			validateFields: func(t *testing.T, f logrus.Fields) {
+				assert.Equal(t, http.StatusTooManyRequests, f["status_code"])
+				assert.Equal(t, "429 Too Many Requests", f["status"])
+			},
+		},
+		{
 			name:      "Sensitive Information Redaction",
 			reqURL:    "http://user:password123@example.com/api?token=secret_token&key=value",
 			reqMethod: http.MethodDelete,

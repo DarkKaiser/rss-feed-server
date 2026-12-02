@@ -101,11 +101,12 @@ func New(cfg *config.RSSFeedConfig, feedRepo feed.Repository, notifyClient *noti
 
 // ViewSummary godoc
 // @Summary RSS 피드 목록 요약 페이지
-// @Description 현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 페이지로 제공합니다.
-// @Description 각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기 등을 한눈에 확인할 수 있습니다.
+// @Description 현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 대시보드 페이지로 제공합니다.
+// @Description 각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기, 보관 기간 등을 한눈에 확인할 수 있습니다.
 // @Tags RSS
 // @Produce text/html
 // @Success 200 {string} string "RSS 피드 목록 HTML 페이지"
+// @Failure 429 {object} response.ErrorResponse "요청 속도 제한 초과 (Rate Limit)"
 // @Failure 500 {object} response.ErrorResponse "서버 내부 오류 (템플릿 렌더링 실패 등)"
 // @Router / [get]
 func (h *Handler) ViewSummary(c echo.Context) error {
@@ -128,12 +129,14 @@ func (h *Handler) ViewSummary(c echo.Context) error {
 // @Description 지정된 식별자(id)에 해당하는 게시판의 최신 게시글을 RSS 2.0 규격의 XML 형식으로 반환합니다.
 // @Description RSS 리더 앱(Feedly, Inoreader 등)의 구독 주소로 직접 사용할 수 있습니다.
 // @Description
-// @Description **식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리됩니다.
+// @Description **식별자 형식**: `/{id}` 와 `/{id}.xml` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다.
 // @Tags RSS
-// @Produce application/xml
-// @Param id path string true "RSS 피드 고유 식별자" example(naver-cafe)
+// @Produce application/rss+xml
+// @Param id path string true "RSS 피드 고유 식별자 (.xml 확장자 선택 가능)" example(yeosu-cityhall-news)
 // @Success 200 {string} string "RSS 2.0 규격 XML 문서 (<rss version=\"2.0\"><channel>...</channel></rss>)"
-// @Failure 400 {object} response.ErrorResponse "유효하지 않은 피드 식별자 (등록되지 않은 ID)"
+// @Header 200 {string} Cache-Control "클라이언트 캐시 제어 (public, max-age=60)"
+// @Failure 404 {object} response.ErrorResponse "등록되지 않은 피드 식별자"
+// @Failure 429 {object} response.ErrorResponse "요청 속도 제한 초과 (Rate Limit)"
 // @Failure 500 {object} response.ErrorResponse "서버 내부 오류 (DB 조회 실패 또는 XML 직렬화 오류)"
 // @Router /{id} [get]
 func (h *Handler) GetFeed(c echo.Context) error {

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 )
 
 // prepareBody HTTP 요청 본문 데이터를 전송 가능한 io.Reader로 변환합니다.
@@ -176,6 +178,13 @@ func (s *scraper) createAndSendRequest(ctx context.Context, params requestParams
 		// 컨텍스트 취소/타임아웃 여부 확인
 		if ctx.Err() != nil {
 			return nil, newErrHTTPRequestCanceled(ctx.Err(), params.URL)
+		}
+
+		// HTTP 상태 코드 오류(4xx, 5xx)는 네트워크 연결 실패가 아니므로 HTTP 요청 실패로 정확히 분류합니다.
+		// (응답 본문 요약은 이미 statusErr.Error()에 포함되어 있으므로 중복 방지를 위해 빈 문자열 전달)
+		var statusErr *fetcher.HTTPStatusError
+		if errors.As(err, &statusErr) {
+			return nil, newErrHTTPRequestFailed(err, params.URL, statusErr.StatusCode, "")
 		}
 
 		// 네트워크 에러 처리
