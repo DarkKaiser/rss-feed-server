@@ -8,9 +8,18 @@ import (
 	"strings"
 	"time"
 
+	applog "github.com/darkkaiser/notify-server/pkg/log"
 	"github.com/darkkaiser/rss-feed-server/internal/config"
 	"github.com/darkkaiser/rss-feed-server/internal/feed"
 	_ "github.com/mattn/go-sqlite3"
+)
+
+const (
+	component = "store.sqlite"
+
+	// maxInitialArticleSliceCap GetArticles 조회 시 비정상적으로 큰 limit 값으로 인한
+	// 과도한 초기 메모리 할당을 방지하기 위한 초기 슬라이스 용량 상한입니다.
+	maxInitialArticleSliceCap = 1000
 )
 
 // Store RSS 피드 도메인의 데이터를 영속성(Persistence) 있게 관리하기 위한 SQLite 전용 저장소입니다.
@@ -42,21 +51,15 @@ func New(db *sql.DB) (*Store, error) {
 	return s, nil
 }
 
-// Initialize 어플리케이션 시작 시 데이터베이스가 정상적으로 동작하기 위한 필수 준비 작업을 수행합니다.
-// 크게 두 가지 작업을 처리합니다:
-//  1. autoMigrate: 시스템 구동에 필요한 테이블과 인덱스를 확인하고, 누락된 구성요소를 자동으로 생성하여 스키마를 최신 상태로 구성합니다.
-//  2. vacuum: 보관 기간이 만료되어 삭제된 게시글들이 남긴 빈 공간(Free block)을 회수하고 데이터베이스 파편화를 최적화합니다.
+// Initialize 어플리케이션 시작 시 데이터베이스가 정상적으로 동작하기 위한 스키마 초기화를 수행합니다.
+// 시스템 구동에 필요한 테이블과 인덱스를 확인하고, 누락된 구성요소를 자동으로 생성(autoMigrate)하여
+// 스키마를 최신 상태로 구성합니다.
 //
-// 주의: 이 프로세스는 무거운 I/O를 동반할 수 있으므로, 통상적으로 어플리케이션(Store) 초기화 단계에서 1회 호출하는 것을 권장합니다.
+// 주의: 삭제 공간 회수(VACUUM)는 SyncProviders 및 PurgeOldArticles 등 대량 삭제 작업이
+// 모두 완료된 이후에 별도로 Vacuum() 메서드를 호출하여 수행해야 공간 회수 효과가 극대화됩니다.
 func (s *Store) Initialize(ctx context.Context) error {
-	// 단계 1: 데이터베이스 스키마 마이그레이션 (테이블/인덱스 점검 및 생성)
 	if err := s.autoMigrate(ctx); err != nil {
 		return fmt.Errorf("데이터베이스 스키마 초기화 및 마이그레이션 실패: %w", err)
-	}
-
-	// 단계 2: OS에 사용하지 않는 파일 빈 공간을 반환하여 단편화를 해소하고 I/O 성능 저하를 방지
-	if err := s.vacuum(ctx); err != nil {
-		return fmt.Errorf("데이터베이스 저장 공간 회수 및 최적화 실패: %w", err)
 	}
 
 	return nil
@@ -134,12 +137,16 @@ func (s *Store) autoMigrate(ctx context.Context) error {
 	return nil
 }
 
-// vacuum SQLite 고유의 최적화 명령어인 'VACUUM'을 실행합니다.
-// DELETE 작업 등으로 비워진 레코드 공간을 실제로 모아 파일 크기를 줄여주며,
-// 내부 B-Tree 구조의 단편화(Fragmentation)를 재정렬해 쿼리 성능을 일정하게 유지합니다.
-func (s *Store) vacuum(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, "VACUUM")
-	return err
+// Vacuum SQLite 고유의 최적화 명령어인 'VACUUM'을 실행합니다.
+// SyncProviders, PurgeOldArticles 등의 DELETE 작업으로 비워진 레코드 공간을 실제로 모아
+// 파일 크기를 줄여주며, 내부 B-Tree 구조의 단편화(Fragmentation)를 재정렬해 쿼리 성능을 일정하게 유지합니다.
+//
+// 주의: 무거운 I/O를 동반할 수 있으므로, 대량 삭제가 완료된 서버 초기화 시점에 1회 호출하는 것을 권장합니다.
+func (s *Store) Vacuum(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, "VACUUM"); err != nil {
+		return fmt.Errorf("데이터베이스 저장 공간 회수 및 최적화(VACUUM) 실패: %w", err)
+	}
+	return nil
 }
 
 // SyncProviders 애플리케이션 설정(providers)을 단일 정보 원천(Source of Truth)으로 삼아,
@@ -460,6 +467,10 @@ func (s *Store) SaveArticles(ctx context.Context, providerID string, articles []
 			break
 		}
 
+		if article == nil {
+			continue
+		}
+
 		if _, err := stmt.ExecContext(ctx, providerID, article.BoardID, article.ArticleID, article.Title, article.Content, article.Link, article.Author, article.CreatedAt.UTC().Format(time.RFC3339)); err != nil {
 			errs = append(errs, fmt.Errorf("게시글(Article) Upsert 쿼리 실행 실패 (providerID: %s, articleID: %s): %w", providerID, article.ArticleID, err))
 			continue
@@ -490,8 +501,8 @@ func (s *Store) SaveArticles(ctx context.Context, providerID string, articles []
 // GetArticles 지정한 공급자(providerID)의 게시판들(boardIDs)에서 게시글을 최신순으로 최대 limit개 반환합니다.
 // boardIDs가 비어 있으면 DB를 조회하지 않고 즉시 빈 목록을 반환합니다.
 func (s *Store) GetArticles(ctx context.Context, providerID string, boardIDs []string, limit uint) ([]*feed.Article, error) {
-	// 조회할 게시판이 없으면 DB 통신 없이 즉시 빈 목록을 반환합니다.
-	if len(boardIDs) == 0 {
+	// 조회할 게시판이 없거나 최대 조회 건수가 0이면 DB 통신 없이 즉시 빈 목록을 반환합니다.
+	if len(boardIDs) == 0 || limit == 0 {
 		return make([]*feed.Article, 0), nil
 	}
 
@@ -506,15 +517,17 @@ func (s *Store) GetArticles(ctx context.Context, providerID string, boardIDs []s
 		     , b.name AS b_name
 		     , a.id
 		     , a.title
-		     , IFNULL(a.content, "") AS content
+		     , IFNULL(a.content, '') AS content
 		     , a.link
-		     , IFNULL(a.author, "") AS author
+		     , IFNULL(a.author, '') AS author
 		     , a.created_date
 		  FROM rss_provider_article a
 		       INNER JOIN rss_provider_board b ON ( a.p_id = b.p_id AND a.b_id = b.id )
 		 WHERE a.p_id = ?
 		   AND a.b_id IN (%s)
 		 ORDER BY a.created_date DESC
+		        , CAST(a.id AS INTEGER) DESC
+		        , a.id DESC
 		 LIMIT ?
 	`, strings.Join(placeholders, ", "))
 
@@ -532,7 +545,8 @@ func (s *Store) GetArticles(ctx context.Context, providerID string, boardIDs []s
 	}
 	defer rows.Close()
 
-	articles := make([]*feed.Article, 0, limit)
+	initialCap := min(limit, maxInitialArticleSliceCap)
+	articles := make([]*feed.Article, 0, initialCap)
 
 	// 조회 결과를 한 행씩 순회하며 Article 구조체로 변환합니다.
 	for rows.Next() {
@@ -542,9 +556,18 @@ func (s *Store) GetArticles(ctx context.Context, providerID string, boardIDs []s
 		if err = rows.Scan(&article.BoardID, &article.BoardName, &article.ArticleID, &article.Title, &article.Content, &article.Link, &article.Author, &rawCreatedDate); err != nil {
 			return nil, fmt.Errorf("게시글 목록 조회(GetArticles) 결과 행 스캔 실패: %w", err)
 		}
-		if rawCreatedDate.Valid {
-			if parsed, err := time.Parse(time.RFC3339, rawCreatedDate.String); err == nil {
-				article.CreatedAt = parsed.Local()
+		if rawCreatedDate.Valid && rawCreatedDate.String != "" {
+			parsed, parseErr := parseCreatedDate(rawCreatedDate.String)
+			if parseErr != nil {
+				applog.WithComponentAndFields(component, applog.Fields{
+					"provider_id":      providerID,
+					"board_id":         article.BoardID,
+					"article_id":       article.ArticleID,
+					"raw_created_date": rawCreatedDate.String,
+					"error":            parseErr.Error(),
+				}).Warn("게시글 작성일시(created_date) 파싱 실패: zero time으로 대체합니다")
+			} else {
+				article.CreatedAt = parsed
 			}
 		}
 
@@ -615,9 +638,17 @@ func (s *Store) GetCrawlingCursor(ctx context.Context, providerID, boardID strin
 	if rawArticleID.Valid {
 		articleID = rawArticleID.String
 	}
-	if rawCreatedDate.Valid {
-		if parsed, err := time.Parse(time.RFC3339, rawCreatedDate.String); err == nil {
-			createdDate = parsed.Local()
+	if rawCreatedDate.Valid && rawCreatedDate.String != "" {
+		parsed, parseErr := parseCreatedDate(rawCreatedDate.String)
+		if parseErr != nil {
+			applog.WithComponentAndFields(component, applog.Fields{
+				"provider_id":      providerID,
+				"board_id":         boardID,
+				"raw_created_date": rawCreatedDate.String,
+				"error":            parseErr.Error(),
+			}).Warn("최신 크롤링 커서 작성일시(created_date) 파싱 실패: zero time으로 대체합니다")
+		} else {
+			createdDate = parsed
 		}
 	}
 
@@ -643,4 +674,25 @@ func (s *Store) UpsertLatestCrawledArticleID(ctx context.Context, providerID, bo
 	}
 
 	return nil
+}
+
+// parseCreatedDate DB의 created_date 컬럼 문자열을 로컬 타임존 기준 time.Time으로 파싱합니다.
+// 현재 표준 포맷(RFC3339)을 우선 시도하며, 과거 데이터와의 하위 호환을 위해
+// SQLite DATETIME 레거시 포맷까지 순차적으로 폴백 파싱합니다.
+func parseCreatedDate(raw string) (time.Time, error) {
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
+		return parsed.Local(), nil
+	}
+
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		"2006-01-02 15:04:05Z07:00",
+		"2006-01-02 15:04:05",
+	} {
+		if parsed, err := time.Parse(layout, raw); err == nil {
+			return parsed.Local(), nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("지원하지 않는 날짜 형식입니다: %q", raw)
 }
