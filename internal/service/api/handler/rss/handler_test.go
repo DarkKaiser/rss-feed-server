@@ -170,6 +170,16 @@ func TestStripImageInlineStyles(t *testing.T) {
 			content:  `<p style="color:blue">안내</p><img src="https://example.com/1.png" alt="" style="border:0"><img src="https://example.com/2.png" alt="" style="width:100%">`,
 			expected: `<p style="color:blue">안내</p><img src="https://example.com/1.png" alt=""><img src="https://example.com/2.png" alt="">`,
 		},
+		{
+			name:     "alt 속성 값 내부의 style= 문자열은 오탐하지 않고 보존",
+			content:  `<img src="https://example.com/a.jpg" alt="my style=1" />`,
+			expected: `<img src="https://example.com/a.jpg" alt="my style=1" />`,
+		},
+		{
+			name:     "alt 내부 style= 문자열은 보존하고 실제 style 속성만 제거",
+			content:  `<img src="https://example.com/a.jpg" alt="new style=bold 안내" style="width:100%">`,
+			expected: `<img src="https://example.com/a.jpg" alt="new style=bold 안내">`,
+		},
 	}
 
 	for _, tt := range tests {
