@@ -61,7 +61,7 @@
    - `init()`에서 `provider.MustRegister(config.ProviderSite..., &provider.CrawlerConfig{NewCrawler: newCrawler})`로 팩토리를 등록합니다.
    - 전용 `data` 설정이 필요하면 `provider.Defaulter`/`provider.Validator`를 구현해 `provider.ParseSettings[T]`로 파싱합니다.
    - `c.SetCrawlArticles(c.crawlArticles)`를 바인딩합니다. 반환 게시글 슬라이스는 **오래된 글 → 최신 글 순서**로 정렬하여 DB 삽입 순서 일관성을 유지합니다.
-   - 본문에 `<img>` 태그를 생성할 때는 반드시 `provider.SanitizeImageURL` 및 `provider.SanitizeImageStyle`을 통과시켜 위험한 URL 스킴(`javascript:`, `data:` 등)과 인라인 CSS 인젝션을 차단합니다.
+   - 본문에 `<img>` 태그를 생성할 때는 반드시 `provider.SanitizeImageURL`을 통과시켜 위험한 URL 스킴(`javascript:`, `data:` 등)을 차단하고, 일부 RSS 리더 앱(예: Plenary)의 인라인 스타일 파싱 무한로딩을 방지하기 위해 `style` 속성 없이 `<img src="..." alt="...">` 형태로 생성합니다.
 3. **크롤링 서비스에 자동 등록 연결** ([internal/service/crawl/service.go](../internal/service/crawl/service.go))
    - 상단 import에 `_ "github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider/<site>"` blank import를 추가해 `init()` 등록이 실행되도록 합니다.
 4. **단위 테스트 작성 및 검증**

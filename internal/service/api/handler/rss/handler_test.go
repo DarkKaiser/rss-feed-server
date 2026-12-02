@@ -139,6 +139,46 @@ func TestContentReplacerLogic(t *testing.T) {
 	}
 }
 
+func TestStripImageInlineStyles(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name:     "태그 없는 순수 텍스트는 변경 없음",
+			content:  `안녕하세요 style="color:red" 본문입니다.`,
+			expected: `안녕하세요 style="color:red" 본문입니다.`,
+		},
+		{
+			name:     "img 인라인 style 속성(큰따옴표) 제거",
+			content:  "본문\r\n" + `<img src="https://example.com/a.png" alt="" style="border:0;vertical-align:top">`,
+			expected: "본문\r\n" + `<img src="https://example.com/a.png" alt="">`,
+		},
+		{
+			name:     "빈 style 속성 제거",
+			content:  `<img src="https://example.com/a.jpg" alt="설명" style="">`,
+			expected: `<img src="https://example.com/a.jpg" alt="설명">`,
+		},
+		{
+			name:     "작은따옴표 및 대문자 STYLE 속성 제거",
+			content:  `<IMG src="https://example.com/a.jpg" STYLE='width:100%;display:block' alt="설명">`,
+			expected: `<IMG src="https://example.com/a.jpg" alt="설명">`,
+		},
+		{
+			name:     "다중 img 태그의 style 일괄 제거 및 비-img 태그 유지",
+			content:  `<p style="color:blue">안내</p><img src="https://example.com/1.png" alt="" style="border:0"><img src="https://example.com/2.png" alt="" style="width:100%">`,
+			expected: `<p style="color:blue">안내</p><img src="https://example.com/1.png" alt=""><img src="https://example.com/2.png" alt="">`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, stripImageInlineStyles(tt.content))
+		})
+	}
+}
+
 func TestNew(t *testing.T) {
 	cfg := &config.RSSFeedConfig{
 		Providers: []*config.ProviderConfig{
@@ -294,6 +334,38 @@ func TestHandler_GetFeed(t *testing.T) {
 		var he *echo.HTTPError
 		assert.True(t, errors.As(err, &he))
 		assert.Equal(t, http.StatusInternalServerError, he.Code)
+	})
+
+	t.Run("Strips Inline Style From Stored Img Tags", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+		c.SetParamNames("id")
+		c.SetParamValues("provider1")
+
+		mockRepo := new(MockFeedRepo)
+		now := time.Now()
+		mockRepo.On("GetArticles", mock.Anything, "provider1", []string{"b1"}, uint(10)).Return([]*feed.Article{
+			{
+				ArticleID: "2",
+				BoardID:   "b1",
+				Title:     "이미지 스타일 포함 글",
+				Content:   "본문\r\n" + `<img src="https://dthumb-phinf.pstatic.net/test.png" alt="" style="border:0;vertical-align:top">`,
+				Link:      "http://test.com/2",
+				CreatedAt: now,
+			},
+		}, nil)
+
+		h := New(cfg, mockRepo, nil)
+		err := h.GetFeed(c)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), `<img src="https://dthumb-phinf.pstatic.net/test.png" alt="">`)
+		assert.NotContains(t, rec.Body.String(), "border:0")
+		assert.NotContains(t, rec.Body.String(), "style=")
+		mockRepo.AssertExpectations(t)
 	})
 
 	t.Run("No Articles Fallback to Server Start Time", func(t *testing.T) {

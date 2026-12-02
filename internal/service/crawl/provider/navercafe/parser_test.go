@@ -71,7 +71,7 @@ func TestCrawlContentViaAPI_Success(t *testing.T) {
 		"result": {
 			"article": {
 				"writeDate": 1713060000000,
-				"contentHtml": "<p>API 본문</p><img src=\"http://example.com/api.jpg\">"
+				"contentHtml": "<p>API 본문</p><img src=\"http://example.com/api.jpg\" style=\"border:0;vertical-align:top\">"
 			}
 		}
 	}`
@@ -81,8 +81,8 @@ func TestCrawlContentViaAPI_Success(t *testing.T) {
 	err := c.crawlContentViaAPI(context.Background(), article)
 	assert.NoError(t, err)
 
-	// HTML 파싱 결과물 확인 (이미지가 본문에 결합됨)
-	expectedContent := "API 본문\r\n<img src=\"http://example.com/api.jpg\" alt=\"\" style=\"\">"
+	// HTML 파싱 결과물 확인 (이미지가 본문에 결합되며 인라인 style 속성은 제외됨)
+	expectedContent := "API 본문\r\n<img src=\"http://example.com/api.jpg\" alt=\"\">"
 	assert.Equal(t, expectedContent, article.Content)
 	
 	// 시간 보정 확인: 1713060000000 밀리초 -> Time
@@ -127,7 +127,7 @@ func TestCrawlContentViaPage_Success(t *testing.T) {
 		<h3 class="title_text">제목입니다만</h3>
 		<div id="tbody">
 			<p>본문내용</p>
-			<img src="http://example.com/page.jpg" />
+			<img src="http://example.com/page.jpg" style="width:100%" />
 		</div>
 	</body></html>`
 
@@ -136,7 +136,7 @@ func TestCrawlContentViaPage_Success(t *testing.T) {
 	err := c.crawlContentViaPage(context.Background(), article)
 	assert.NoError(t, err)
 	
-	expectedContent := "본문내용\r\n<img src=\"http://example.com/page.jpg\" alt=\"\" style=\"\">"
+	expectedContent := "본문내용\r\n<img src=\"http://example.com/page.jpg\" alt=\"\">"
 	assert.Equal(t, expectedContent, article.Content)
 }
 
@@ -187,8 +187,8 @@ func TestCrawlContentViaSearch_Success(t *testing.T) {
 	err := c.crawlContentViaSearch(context.Background(), article)
 	assert.NoError(t, err)
 	
-	// \u200b 가 제거된 텍스트 확인 및 img 덧붙여진 결과 확인
-	expectedContent := "이것은 검색된 본문\r\n<img src=\"http://example.com/search.jpg?type=w800\" alt=\"\" style=\"\">"
+	// \u200b 가 제거된 텍스트 확인 및 img 덧붙여진 결과 확인 (인라인 style 제외)
+	expectedContent := "이것은 검색된 본문\r\n<img src=\"http://example.com/search.jpg?type=w800\" alt=\"\">"
 	assert.Equal(t, expectedContent, article.Content)
 }
 

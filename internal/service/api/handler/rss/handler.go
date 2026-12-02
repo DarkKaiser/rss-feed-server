@@ -30,7 +30,26 @@ var (
 	// 참고: <img> 태그는 크롤러가 순수 텍스트 본문 하단에 직접 덧붙이는 인라인 요소이므로,
 	// <img> 존재만으로 줄바꿈(<br/>) 치환을 생략하면 텍스트 본문이 한 줄로 뭉개집니다. 따라서 판별 대상에서 제외합니다.
 	htmlTagRegex = regexp.MustCompile(`(?i)<(?:br|p|div|table|ul|ol|li|h[1-6])[^>]*>`)
+
+	// imgTagRegex 본문 내 <img> 태그를 탐색하는 정규표현식입니다.
+	imgTagRegex = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+
+	// imgStyleAttrRegex <img> 태그 내부의 인라인 style 속성을 제거하기 위한 정규표현식입니다.
+	// 일부 RSS 리더 앱(예: Plenary)에서 <img style="..."> 인라인 스타일 파싱 시 무한로딩이 발생하는 문제를 방어합니다.
+	imgStyleAttrRegex = regexp.MustCompile(`(?i)\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
 )
+
+// stripImageInlineStyles 본문 내 <img> 태그에 포함된 인라인 style 속성을 모두 제거합니다.
+// 이미 DB에 저장된 기존 게시글에서도 RSS 출력 시점에 일괄 방어하기 위해 사용합니다.
+func stripImageInlineStyles(content string) string {
+	if !strings.Contains(content, "<") {
+		return content
+	}
+
+	return imgTagRegex.ReplaceAllStringFunc(content, func(tag string) string {
+		return imgStyleAttrRegex.ReplaceAllString(tag, "")
+	})
+}
 
 // providerCache 단일 RSS 프로바이더의 원본 설정과 런타임 조회를 위한 파생 데이터를 묶은 구조체입니다.
 type providerCache struct {
@@ -235,7 +254,8 @@ func (h *Handler) GetFeed(c echo.Context) error {
 		// 본문 줄바꿈 브라우저 렌더링 호환성 처리
 		// - 텍스트 단락: RSS 리더가 개행을 무시하지 않도록 <br/> 태그 치환
 		// - 완전한 HTML: 크롤러가 HTML 구조(p, div 등)를 유지한 경우 이중 치환으로 본문이 깨지지 않도록 방어
-		content := article.Content
+		// - <img> 인라인 style 제거: 일부 RSS 리더 앱의 파싱 무한로딩 방지 (이미 DB에 저장된 게시글 포함)
+		content := stripImageInlineStyles(article.Content)
 		if !htmlTagRegex.MatchString(content) {
 			content = nl2brReplacer.Replace(content)
 		}
