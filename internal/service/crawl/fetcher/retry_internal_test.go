@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -243,4 +244,23 @@ func TestNewErrRetryAfterExceeded(t *testing.T) {
 	expectedMsg := "서버가 요구한 재시도 대기 시간(10s)이 설정된 최대 재시도 대기 시간(1s)을 초과하여 재시도가 중단되었습니다"
 	assert.Contains(t, err.Error(), expectedMsg)
 	assert.True(t, apperrors.Is(err, apperrors.Unavailable))
+}
+
+func TestNewErrMaxRetriesExceeded(t *testing.T) {
+	t.Run("원인 에러가 nil이면 ErrMaxRetriesExceeded를 그대로 반환한다", func(t *testing.T) {
+		err := newErrMaxRetriesExceeded(nil)
+		assert.ErrorIs(t, err, ErrMaxRetriesExceeded)
+		assert.Equal(t, 1, strings.Count(err.Error(), "[Unavailable]"))
+	})
+
+	t.Run("원인 에러를 래핑할 때 [Unavailable] 태그가 중복 출력되지 않는다", func(t *testing.T) {
+		cause := errors.New("connection reset by peer")
+		err := newErrMaxRetriesExceeded(cause)
+
+		assert.ErrorIs(t, err, cause)
+		assert.True(t, apperrors.Is(err, apperrors.Unavailable))
+		assert.Equal(t, 1, strings.Count(err.Error(), "[Unavailable]"), "에러 문자열: %s", err.Error())
+		assert.Contains(t, err.Error(), errMsgMaxRetriesExceeded)
+		assert.Contains(t, err.Error(), cause.Error())
+	})
 }

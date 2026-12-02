@@ -89,6 +89,8 @@ func TestCrawlSingleBoard_NetworkFailure_Rollback(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Equal(t, "테스트 사이트('testsid')의 '테스트게시판' 게시판의 1번 페이지 목록을 불러오지 못했습니다.", msg)
+	assert.NotContains(t, err.Error(), msg, "반환 메시지와 원인 에러에 동일한 게시판 안내 문구가 중복되면 안 됩니다")
+	assert.Contains(t, err.Error(), "대상 웹서버 데이터 수집 및 HTML 파싱 과정에서 예외가 발생하였습니다")
 	assert.Empty(t, cursor)
 	assert.Nil(t, articles)
 

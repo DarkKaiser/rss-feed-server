@@ -205,12 +205,10 @@ func (b *Base) Run(ctx context.Context) {
 	// 복구 후에는 에러를 로깅하고 관리자 알림까지 전송하여 패닉의 발생 사실을 알립니다.
 	defer func() {
 		if r := recover(); r != nil {
-			msg := b.Messagef("크롤링 작업 중단: 런타임 패닉 발생 (상세: %v)", r)
+			msg := b.Messagef("크롤링 작업 중단: 런타임 패닉 발생 (상세: %v)", formatPanicDetail(r))
 
-			b.logger.Error(msg)
-
-			// ReportError는 내부적으로 타임아웃 컨텍스트와 2차 패닉 방어 코드를 갖추고 있으므로,
-			// 알림 전송의 안전성 보장은 ReportError에 완전히 위임합니다.
+			// ReportError는 내부적으로 에러 로깅과 타임아웃 컨텍스트, 2차 패닉 방어 코드를 모두 갖추고 있으므로,
+			// 로깅과 알림 전송을 ReportError에 일원화하여 중복 로깅을 방지합니다.
 			b.ReportError(msg, nil)
 		}
 	}()
@@ -267,7 +265,7 @@ func (b *Base) prepareExecution(ctx context.Context) (context.Context, context.C
 	// 타이머 고루틴과 컨텍스트 리소스가 10분 타임아웃이 만료될 때까지 회수되지 않습니다.
 	// 검증을 먼저 수행함으로써 리소스 누수 가능성을 원천 차단합니다.
 	if b.crawlArticles == nil {
-		b.logger.Panic("초기화 실패: CrawlArticles 미주입 (SetCrawlArticles 호출 필요)")
+		panic("초기화 실패: CrawlArticles 미주입 (SetCrawlArticles 호출 필요)")
 	}
 
 	// 전체 크롤링 사이클(목록 수집 → 본문 수집 → 후처리)에 대한 실행 시간 상한(10분)을 설정합니다.
@@ -419,7 +417,7 @@ func (b *Base) ReportError(message string, err error) {
 		// 알림 발송 실패가 스케줄러 전체로 전파되지 않도록 방어합니다.
 		defer func() {
 			if r := recover(); r != nil {
-				b.logger.Errorf("알림 발송 중단: 런타임 패닉 발생 (상세: %v)", r)
+				b.logger.Errorf("알림 발송 중단: 런타임 패닉 발생 (상세: %v)", formatPanicDetail(r))
 			}
 		}()
 
@@ -541,4 +539,14 @@ func (b *Base) CrawlArticleContentsConcurrently(ctx context.Context, articles []
 	// g.Wait()이 반환하는 에러는 context.Canceled 또는 context.DeadlineExceeded뿐입니다.
 	// 개별 게시글 수집 실패는 각 고루틴이 nil을 반환하도록 설계되어 있으므로 여기까지 전파되지 않습니다.
 	return g.Wait()
+}
+
+// formatPanicDetail recover()가 포착한 패닉 값을 사람이 읽을 수 있는 형태로 정규화합니다.
+// logrus의 Entry.Panic이 발생시킨 *applog.Entry 포인터가 그대로 %v로 출력되면
+// 내부 포인터 주소와 원시 구조체가 로그 및 알림에 덤프되므로, Message 필드만 안전하게 추출합니다.
+func formatPanicDetail(r any) any {
+	if entry, ok := r.(*applog.Entry); ok && entry != nil {
+		return entry.Message
+	}
+	return r
 }

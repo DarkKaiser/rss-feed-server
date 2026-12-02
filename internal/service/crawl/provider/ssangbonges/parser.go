@@ -396,7 +396,7 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 	//   - 그 외 오류(네트워크 에러, 타임아웃 등):
 	//     경고 로그(Warn)를 남긴 뒤 오류를 전파합니다.
 	// -------------------------------------------------------------------------
-	doc, err := c.fetchHTMLViaPostForm(ctx, article.Link, c.Messagef("대상 게시판('%s')의 지정된 게시글(ID: %s) 상세 페이지 접근 및 데이터 수신에 실패했습니다", article.BoardName, article.ArticleID))
+	doc, err := c.fetchHTMLViaPostForm(ctx, article.Link)
 	if err != nil {
 		if apperrors.Is(err, apperrors.Forbidden) || apperrors.Is(err, apperrors.Unauthorized) {
 			return provider.ErrContentUnavailable
