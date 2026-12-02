@@ -194,6 +194,40 @@ func TestRetryFetcher_Do(t *testing.T) {
 				},
 				expectedCallCount: 1,
 			},
+			{
+				name:          "Opt-in retriable POST with WithRetryableRequest (Success after network error)",
+				method:        http.MethodPost,
+				maxRetries:    2,
+				minRetryDelay: time.Millisecond,
+				setupReq: func(req *http.Request) *http.Request {
+					return req.WithContext(fetcher.WithRetryableRequest(req.Context()))
+				},
+				setupMock: func(m *mocks.MockFetcher) {
+					m.On("Do", mock.Anything).Return(nil, errNetwork).Once()
+					m.On("Do", mock.Anything).Return(mocks.NewMockResponse("ok", 200), nil).Once()
+				},
+				expectedCallCount: 2,
+			},
+			{
+				name:          "Opt-in retriable POST without GetBody (Retry Disabled)",
+				method:        http.MethodPost,
+				maxRetries:    2,
+				minRetryDelay: time.Millisecond,
+				setupReq: func(req *http.Request) *http.Request {
+					req = req.WithContext(fetcher.WithRetryableRequest(req.Context()))
+					req.Body = io.NopCloser(strings.NewReader("mi=156452&bbsId=156452"))
+					req.GetBody = nil
+					return req
+				},
+				setupMock: func(m *mocks.MockFetcher) {
+					m.On("Do", mock.Anything).Return(nil, errNetwork).Once()
+				},
+				wantErr: true,
+				errCheck: func(err error) bool {
+					return errors.Is(err, errNetwork)
+				},
+				expectedCallCount: 1,
+			},
 			// [New Scenario: GetBody Missing (Retry Disabled)]
 			// If Body is present but GetBody is nil, retry should be disabled.
 			{

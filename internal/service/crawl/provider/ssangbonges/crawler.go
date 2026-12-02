@@ -13,6 +13,7 @@ import (
 	"github.com/darkkaiser/rss-feed-server/internal/config"
 	apperrors "github.com/darkkaiser/rss-feed-server/internal/errors"
 	"github.com/darkkaiser/rss-feed-server/internal/feed"
+	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/fetcher"
 	"github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider"
 )
 
@@ -507,8 +508,10 @@ func (c *crawler) fetchHTMLViaPostForm(ctx context.Context, reqURL, errMsgPrefix
 	reqBody := bytes.NewBufferString(queryString)
 
 	// [4단계: POST 요청 전송 및 HTML 파싱]
-	// 구성한 endpointURL, header, reqBody로 HTTP POST 요청을 전송하고, 응답 HTML을 파싱합니다.
-	doc, err := c.Scraper().FetchHTML(ctx, "POST", endpointURL, reqBody, header)
+	// 쌍봉초등학교의 POST 요청은 서버 상태를 변경하지 않는 단순 페이지 조회이므로,
+	// 일시적인 TLS/네트워크 지연 발생 시 RetryFetcher의 지수 백오프 재시도가 동작하도록 허용합니다.
+	reqCtx := fetcher.WithRetryableRequest(ctx)
+	doc, err := c.Scraper().FetchHTML(reqCtx, "POST", endpointURL, reqBody, header)
 	if err != nil {
 		errType := apperrors.UnderlyingType(err)
 		if errType == apperrors.Unknown {

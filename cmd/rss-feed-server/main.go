@@ -157,7 +157,7 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 	if testDB != nil {
 		db = testDB
 	} else {
-		db, err = sqlite.Open(context.Background(), fmt.Sprintf("./%s.db?_fk=1&_journal_mode=WAL&_busy_timeout=5000", config.AppName))
+		db, err = sqlite.Open(context.Background(), fmt.Sprintf("./%s.db?_fk=1&_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate", config.AppName))
 		if err != nil {
 			m := "SQLite 데이터베이스 초기화 중 치명적인 오류가 발생했습니다"
 
