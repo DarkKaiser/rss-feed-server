@@ -112,7 +112,7 @@ rss-feed-server/
 ### 4.1 Provider 공통 기반 (`provider.Base`)
 - **레지스트리 패턴**: 각 사이트 패키지의 `init()`에서 `provider.MustRegister()`로 팩토리를 등록하고, `crawl.Service`가 설정의 `site` 값으로 조회(`provider.Lookup`)합니다.
 - **실행 격리 및 타임아웃**: `Base.Run()`은 패닉 복구(`recover`)로 개별 크롤러 장애가 스케줄러 전체에 전파되는 것을 차단하며, 단일 사이클에 **10분** 실행 상한을 부여합니다. 패닉 복구 시에는 `ReportError`로 로깅·알림을 일원화해 중복 로깅을 방지하며, `*applog.Entry` 패닉 값의 원시 구조체 덤프 대신 메시지만 안전하게 추출(`formatPanicDetail`)합니다.
-- **콘텐츠 이미지 새니타이징 (`sanitizer.go`)**: 본문에 첨부되는 `<img>` 태그의 `src` URL 스킴(`http`/`https`/상대 경로만 허용, `javascript:`/`data:` 등 차단)과 `style` 속성(허용된 CSS 속성 화이트리스트 검증 및 위험 표현식 차단)을 검증해 잠재적 XSS를 방어합니다.
+- **콘텐츠 이미지 새니타이징 (`sanitizer.go`)**: 본문에 첨부되는 `<img>` 태그의 `src` URL 스킴(`http`/`https`/상대 경로만 허용, `javascript:`/`data:` 등 차단)을 `SanitizeImageURL`로 검증해 잠재적 XSS와 대용량 Base64 이미지 혼입을 방어합니다. 또한 일부 RSS 리더 앱(예: Plenary)의 인라인 스타일 파싱 무한로딩을 방지하기 위해 크롤러는 `<img>`에 `style` 속성을 저장하지 않고 `<img src="..." alt="...">` 형태로 통일합니다(`sanitizer.go`의 `SanitizeImageStyle`은 범용 CSS 검증 유틸리티로 유지).
 - **원자적 저장 및 커서 관리**: 신규 게시글 DB 저장(`SaveArticles`, 1분 독립 컨텍스트)이 성공한 경우에만 크롤링 커서(`UpsertLatestCrawledArticleID`)를 전진시켜 데이터 유실을 방지합니다.
 - **병렬 본문 수집 (`CrawlArticleContentsConcurrently`)**: `errgroup.WithContext`와 동시성 제한(`SetLimit`)으로 상세 본문을 병렬 수집합니다. 개별 게시글당 최대 3회 선형 백오프(`500ms`, `1000ms`) 재시도를 수행하되, `ErrContentUnavailable`(권한 부족·비공개 등 영구 오류) 발생 시 즉시 단락(Short-circuit)하여 불필요한 재시도를 중단합니다.
 
@@ -159,6 +159,7 @@ API 서버([internal/service/api/http_server.go](../internal/service/api/http_se
   - `GET /`: 임베디드 템플릿(`views/templates/rss_summary.tmpl`) 기반 대시보드 HTML 렌더링.
   - `GET /:id`: 대소문자 구분 없이 `.xml` 접미사를 제거한 ID로 `O(1)` 맵 조회 → DB 최신 게시글 조회 → `gorilla/feeds`로 RSS 2.0 XML 생성(`Content-Type: application/rss+xml; charset=UTF-8`, `Cache-Control: public, max-age=60`).
   - 게시글 본문에 블록/줄바꿈 HTML 태그(`<br>`, `<p>`, `<div>`, `<table>`, `<ul>`, `<ol>`, `<li>`, `<h1>~<h6>`)가 없는 경우(순수 텍스트 또는 하단에 `<img>`만 첨부된 경우) 줄바꿈을 `<br/>`로 자동 치환합니다.
+  - 이미 DB에 저장된 과거 게시글을 포함해 모든 RSS 출력 본문의 `<img>` 태그에서 인라인 `style` 속성을 `stripImageInlineStyles`로 일괄 제거하여 RSS 리더 앱 호환성을 보장합니다.
 
 ## 6. 데이터베이스 설계 (SQLite3)
 

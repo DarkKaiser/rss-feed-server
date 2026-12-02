@@ -731,9 +731,9 @@ func TestCrawlArticleContent_ImageExtracted_RelativeURL(t *testing.T) {
 	assert.Contains(t, article.Content, `alt="이미지설명"`)
 }
 
-func TestCrawlArticleContent_ImageWithStyle(t *testing.T) {
+func TestCrawlArticleContent_ImageWithStyle_StyleExcluded(t *testing.T) {
 	c, f, article := makeCrawlerAndArticle(t)
-	// 여수시청 게시글은 img에 style 속성이 포함된 경우가 있음
+	// 일부 RSS 리더 앱의 파싱 무한로딩 방지를 위해 img 인라인 style 속성은 제외해야 함
 	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse(
 		`<html><body><div class="contbox"><div class="viewbox"><img src="/data/img.jpg" alt="설명" style="width:100%"></div></div></body></html>`,
 		http.StatusOK,
@@ -742,7 +742,8 @@ func TestCrawlArticleContent_ImageWithStyle(t *testing.T) {
 	err := c.crawlArticleContent(context.Background(), article)
 
 	require.NoError(t, err)
-	assert.Contains(t, article.Content, `style="width:100%"`)
+	assert.Equal(t, `<img src="https://www.yeosu.go.kr/data/img.jpg" alt="설명">`, article.Content)
+	assert.NotContains(t, article.Content, "style=")
 }
 
 func TestCrawlArticleContent_ImageSkipped_Base64Inline(t *testing.T) {
@@ -774,8 +775,8 @@ func TestCrawlArticleContent_ImageXSSSanitized(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, article.Content, "javascript:")
 	assert.NotContains(t, article.Content, "background-image")
+	assert.NotContains(t, article.Content, "style=")
 	assert.Contains(t, article.Content, `src="https://www.yeosu.go.kr/data/safe.jpg"`)
-	assert.Contains(t, article.Content, `style="width:100%"`)
 }
 
 func TestCrawlArticleContent_ImageSkipped_EmptySrc(t *testing.T) {

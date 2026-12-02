@@ -26,11 +26,11 @@
 - **복원력, 동시성 제어 및 콘텐츠 보안**
   - 7단계 책임 연쇄 HTTP `Fetcher`(로깅, User-Agent, 지수 백오프+Jitter 재시도, MIME/상태코드 검증, 10MB 본문 제한, Transport 캐시) 및 자동 인코딩 변환(EUC-KR/UTF-8) `Scraper` 내장.
   - `errgroup` Worker Pool 기반 병렬 본문 수집(사이트별 동시성 제한) 및 영구 접근 불가(`ErrContentUnavailable`) 시 즉시 재시도 단락(Short-circuit).
-  - 본문 이미지 `src` URL 스킴 및 `style` 속성 새니타이징(`SanitizeImageURL`/`SanitizeImageStyle`)으로 잠재적 XSS 차단.
+  - 본문 이미지 `src` URL 스킴 새니타이징(`SanitizeImageURL`) 및 인라인 `style` 속성 제외로 잠재적 XSS와 일부 RSS 리더 앱의 파싱 무한로딩 차단.
   - 개별 크롤러 패닉 격리(단일 로깅 및 안전한 메시지 추출), 사이클별 10분 타임아웃, `SIGINT`/`SIGTERM` 수신 시 최대 30초 Graceful Shutdown 지원.
 - **표준 RSS 2.0 서빙 및 웹 대시보드**
   - `GET /`에서 구독 주소·게시판 목록·수집 주기·보관 기간을 한눈에 볼 수 있는 HTML 대시보드 제공.
-  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(순수 텍스트·이미지 첨부 본문의 줄바꿈 `<br/>` 자동 보정).
+  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(순수 텍스트·이미지 첨부 본문의 줄바꿈 `<br/>` 자동 보정 및 `<img>` 인라인 `style` 속성 일괄 제거).
   - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
 - **오류 관측 및 외부 알림 연동 (`notify-server`)**
   - 크롤링 장애, DOM 구조 변경, DB·서버 내부 오류 발생 시 사이트·채널 컨텍스트가 포함된 에러 알림을 비동기로 전송.

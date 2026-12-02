@@ -507,7 +507,7 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 	//
 	// 본문 컨테이너 내의 모든 <img> 태그를 순회하며 src 속성을 수집합니다.
 	// 수집된 이미지는 본문 텍스트 하단에 <img> 태그 형태로 CRLF와 함께 추가합니다.
-	// 여수시청 게시글은 이미지에 인라인 스타일(style 속성)이 포함된 경우가 있어 함께 수집합니다.
+	// 인라인 style 속성은 일부 RSS 리더 앱(예: Plenary)에서 파싱 무한로딩을 유발할 수 있어 제외합니다.
 	//
 	// [Base64 인라인 이미지 제외]
 	// "data:image/" 접두어로 시작하는 Base64 인코딩 이미지는 데이터 크기가 과도하여
@@ -530,9 +530,7 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 		}
 
 		alt, _ := s.Attr("alt")
-		style, _ := s.Attr("style")
-		safeStyle := provider.SanitizeImageStyle(style)
-		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(safeURL), html.EscapeString(alt))
 	})
 
 	return nil

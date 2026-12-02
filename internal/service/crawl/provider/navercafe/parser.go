@@ -283,9 +283,10 @@ func (c *crawler) crawlContentViaAPI(ctx context.Context, article *feed.Article)
 	// HTML 태그를 제거한 뒤, 연속된 빈 줄·불필요한 공백 등을 정규화합니다.
 	//
 	// [이미지 추출]
-	// contentHtml 내 <img> 태그를 순회하여 src가 있는 이미지만 수집합니다.
+	// contentHtml 내 <img> 태그를 순회하여 안전한 http/https 이미지만 수집합니다.
 	// 각 이미지는 CRLF("\r\n")로 구분하여 본문 텍스트 하단에 순서대로 추가합니다.
-	// src·alt·style 속성값은 XSS 방지를 위해 html.EscapeString으로 이스케이프합니다.
+	// src·alt 속성값은 XSS 방지를 위해 html.EscapeString으로 이스케이프하며,
+	// 인라인 style 속성은 일부 RSS 리더 앱의 파싱 무한로딩을 방지하기 위해 제외합니다.
 	// -------------------------------------------------------------------------
 	contentDoc, err := goquery.NewDocumentFromReader(strings.NewReader(apiResp.Result.Article.ContentHtml))
 	if err != nil {
@@ -306,20 +307,7 @@ func (c *crawler) crawlContentViaAPI(ctx context.Context, article *feed.Article)
 
 	// contentHtml 내 모든 <img> 태그를 순회하여 안전한 http/https 이미지만 본문 하단에 순서대로 추가합니다.
 	contentDoc.Find("img").Each(func(i int, s *goquery.Selection) {
-		src, _ := s.Attr("src")
-		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
-		if !ok {
-			return
-		}
-
-		if article.Content != "" {
-			article.Content += "\r\n"
-		}
-
-		alt, _ := s.Attr("alt")
-		style, _ := s.Attr("style")
-		safeStyle := provider.SanitizeImageStyle(style)
-		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
+		appendImageTag(article, s, article.Link)
 	})
 
 	// -------------------------------------------------------------------------
@@ -413,25 +401,12 @@ func (c *crawler) crawlContentViaPage(ctx context.Context, article *feed.Article
 	// -------------------------------------------------------------------------
 	// [Step 3] 본문 내 멀티미디어(이미지) 요소 추가
 	//
-	// 문서 내의 모든 <img> 태그를 순회하며 src(이미지 경로), alt, style 속성을 추출합니다.
+	// 문서 내의 모든 <img> 태그를 순회하며 src(이미지 경로), alt 속성을 추출합니다.
 	// 순수 텍스트 바로 아랫단에 공백 개행(CRLF)을 기준으로 이미지를 하나씩 순차적으로 누적하여 조립합니다.
-	// XSS 혹은 스크립트 인젝션 등의 보안 위협을 원천 차단하기 위해 모든 속성 값을 안전하게(EscapeString) 이스케이프 합니다.
+	// 인라인 style 속성은 일부 RSS 리더 앱의 파싱 무한로딩을 방지하기 위해 제외합니다.
 	// -------------------------------------------------------------------------
 	doc.Find("#tbody img").Each(func(i int, s *goquery.Selection) {
-		src, _ := s.Attr("src")
-		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
-		if !ok {
-			return
-		}
-
-		if article.Content != "" {
-			article.Content += "\r\n"
-		}
-
-		alt, _ := s.Attr("alt")
-		style, _ := s.Attr("style")
-		safeStyle := provider.SanitizeImageStyle(style)
-		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
+		appendImageTag(article, s, article.Link)
 	})
 
 	return nil
@@ -515,24 +490,30 @@ func (c *crawler) crawlContentViaSearch(ctx context.Context, article *feed.Artic
 	//
 	// 검색 결과 화면에서 우측 등에 표시되는 대표 썸네일 이미지 영역(a.thumb_single)을 찾아냅니다.
 	// 유효한 이미지 소스(src)가 발견되면, 앞서 추출한 요약문 텍스트 바로 밑에 개행(\r\n)을 주고 합칩니다.
-	// HTML 렌더링 시 XSS 공격 등 각종 보안 취약점을 차단하기 위해 속성 값을 모두 안전하게 이스케이프(EscapeString) 처리합니다.
+	// 인라인 style 속성은 일부 RSS 리더 앱의 파싱 무한로딩을 방지하기 위해 제외합니다.
 	// -------------------------------------------------------------------------
 	doc.Find(fmt.Sprintf("a.thumb_single[href='%s/%s'] img", c.Config().URL, article.ArticleID)).Each(func(i int, s *goquery.Selection) {
-		src, _ := s.Attr("src")
-		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
-		if !ok {
-			return
-		}
-
-		if article.Content != "" {
-			article.Content += "\r\n"
-		}
-
-		alt, _ := s.Attr("alt")
-		style, _ := s.Attr("style")
-		safeStyle := provider.SanitizeImageStyle(style)
-		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
+		appendImageTag(article, s, article.Link)
 	})
 
 	return nil
+}
+
+// appendImageTag HTML 선택 요소(<img>)에서 안전한 이미지 URL과 alt 속성을 추출하여 게시글 본문 하단에 추가합니다.
+//
+// 인라인 style 속성은 일부 RSS 리더 앱(예: Plenary)에서 파싱 무한로딩을 유발할 수 있어 의도적으로 제외하며,
+// provider.SanitizeImageURL을 통해 상대 경로 정규화 및 비 HTTP(S) 스킴(javascript:, data:image/ 등) 차단을 수행합니다.
+func appendImageTag(article *feed.Article, s *goquery.Selection, baseLink string) {
+	src, _ := s.Attr("src")
+	safeURL, ok := provider.SanitizeImageURL(src, baseLink)
+	if !ok {
+		return
+	}
+
+	if article.Content != "" {
+		article.Content += "\r\n"
+	}
+
+	alt, _ := s.Attr("alt")
+	article.Content += fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(safeURL), html.EscapeString(alt))
 }
