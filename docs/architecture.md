@@ -147,7 +147,7 @@ API 서버([internal/service/api/http_server.go](../internal/service/api/http_se
 | 2 | `PanicRecovery` | 핸들러 패닉 복구 및 스택 로깅 |
 | 3 | `RequestID` | 요청별 고유 `X-Request-ID` 부여 |
 | 4 | `Secure` | `X-XSS-Protection`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` (TLS 활성 시 1년 HSTS 추가) |
-| 5 | `CORS` | `GET`, `PUT`, `POST`, `DELETE` 허용 |
+| 5 | `CORS` | 읽기 전용 메서드(`GET`, `HEAD`, `OPTIONS`) 허용 |
 | 6 | `ServerHeader 제거` | 응답에서 `Server` 헤더를 비워 기술 스택 노출 최소화 |
 | 7 | `RateLimit` | IP별 Token Bucket 제한(**초당 20회, 버스트 40**, 최대 10,000 IP 추적). 초과 시 `429` + `Retry-After: 1` |
 | 8 | `BodyLimit` | 요청 본문 최대 **128KB** 제한 |

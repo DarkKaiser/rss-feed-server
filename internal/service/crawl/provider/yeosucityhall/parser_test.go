@@ -759,6 +759,25 @@ func TestCrawlArticleContent_ImageSkipped_Base64Inline(t *testing.T) {
 	assert.Contains(t, article.Content, "텍스트")
 }
 
+func TestCrawlArticleContent_ImageXSSSanitized(t *testing.T) {
+	c, f, article := makeCrawlerAndArticle(t)
+	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse(
+		`<html><body><div class="contbox"><div class="viewbox"><p>본문</p>`+
+			`<img src="javascript:alert(1)" alt="악성">`+
+			`<img src="/data/safe.jpg" alt="안전" style="width:100%; background-image:url(javascript:alert(1))">`+
+			`</div></div></body></html>`,
+		http.StatusOK,
+	), nil)
+
+	err := c.crawlArticleContent(context.Background(), article)
+
+	require.NoError(t, err)
+	assert.NotContains(t, article.Content, "javascript:")
+	assert.NotContains(t, article.Content, "background-image")
+	assert.Contains(t, article.Content, `src="https://www.yeosu.go.kr/data/safe.jpg"`)
+	assert.Contains(t, article.Content, `style="width:100%"`)
+}
+
 func TestCrawlArticleContent_ImageSkipped_EmptySrc(t *testing.T) {
 	c, f, article := makeCrawlerAndArticle(t)
 	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse(

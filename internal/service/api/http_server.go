@@ -154,9 +154,10 @@ func NewEchoServer(cfg ServerConfig, views embed.FS) *echo.Echo {
 	}
 	// 5. CORS 설정
 	// 보안 헤더와 마찬가지로 모든 응답에 적용되어야 하므로 상위에 위치합니다.
+	// RSS 피드 서버는 읽기 전용 서비스이므로 안전한 읽기 메서드(GET, HEAD, OPTIONS)만 허용합니다.
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins: cfg.AllowOrigins,
-		AllowMethods: []string{http.MethodGet, http.MethodPut, http.MethodPost, http.MethodDelete},
+		AllowMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions},
 	}))
 	// 6. Server 헤더 제거 (보안 강화)
 	// 공격자에게 서버 스택 정보(Go/Echo 버전 등)를 노출하지 않도록 합니다.

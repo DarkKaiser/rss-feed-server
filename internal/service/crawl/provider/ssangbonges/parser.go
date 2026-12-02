@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"net/url"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -286,19 +285,13 @@ func (c *crawler) extractPhoto1Article(boardID, detailURLTemplate string, s *goq
 			// 스크린 리더 접근성 및 이미지 로드 실패 시 대체 텍스트를 위해 게시글 제목을 alt로 사용합니다.
 			alt := article.Title
 
-			// 추출한 이미지 경로(src)가 상대 경로("/path/to/img.jpg")인 경우, 절대 URL로 변환해야 합니다.
-			// article.Link(게시글 상세 URL)를 기준으로 삼아 src(상대 경로)를 합산합니다.
-			// 두 값 모두 파싱에 성공한 경우에만 url.ResolveReference를 사용하여 안전하게 절대 URL로 변환합니다.
-			parsedSrc, errParseSrc := url.Parse(src)
-			parsedLink, errParseLink := url.Parse(article.Link)
-
-			if errParseSrc == nil && errParseLink == nil {
-				resolvedURL := parsedLink.ResolveReference(parsedSrc).String()
-				article.Content = fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(resolvedURL), html.EscapeString(alt))
-			} else {
-				// URL 객체 파싱 자체가 실패한 경우(비정상적인 URL 형식 등),
-				// 안전한 Fallback으로 사이트 기본 URL에 추출한 경로를 단순 문자열 접합하여 Content를 구성합니다.
-				article.Content = fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(c.Config().URL+src), html.EscapeString(alt))
+			// 상대 경로를 절대 URL로 정규화하고, http/https 스킴인지 검증하여 XSS 벡터를 차단합니다.
+			safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+			if !ok {
+				safeURL, ok = provider.SanitizeImageURL(src, c.Config().URL)
+			}
+			if ok {
+				article.Content = fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(safeURL), html.EscapeString(alt))
 			}
 		}
 
@@ -524,26 +517,17 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 	// -------------------------------------------------------------------------
 	contentNode.Find("img").Each(func(i int, s *goquery.Selection) {
 		src, _ := s.Attr("src")
-		if src != "" {
-			// "data:image/" 형식의 Base64 인코딩 인라인 이미지는 데이터 크기가 과도하게 커서 스마트폰 앱 크래시를 유발하므로 수집 대상에서 제외합니다.
-			if strings.HasPrefix(src, "data:image/") {
-				return
-			}
-
-			parsedSrc, errParseSrc := url.Parse(src)
-			parsedLink, errParseLink := url.Parse(article.Link)
-
-			if errParseSrc == nil && errParseLink == nil {
-				if article.Content != "" {
-					article.Content += "\r\n"
-				}
-
-				alt, _ := s.Attr("alt")
-
-				resolvedURL := parsedLink.ResolveReference(parsedSrc).String()
-				article.Content += fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(resolvedURL), html.EscapeString(alt))
-			}
+		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+		if !ok {
+			return
 		}
+
+		if article.Content != "" {
+			article.Content += "\r\n"
+		}
+
+		alt, _ := s.Attr("alt")
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s">`, html.EscapeString(safeURL), html.EscapeString(alt))
 	})
 
 	return nil

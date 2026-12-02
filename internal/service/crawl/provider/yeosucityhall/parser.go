@@ -520,27 +520,19 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 	// -------------------------------------------------------------------------
 	contentNode.Find("img").Each(func(i int, s *goquery.Selection) {
 		src, _ := s.Attr("src")
-		if src != "" {
-			// "data:image/" 형식의 Base64 인코딩 인라인 이미지는 데이터 크기가 과도하게 커서 스마트폰 앱 크래시를 유발하므로 수집 대상에서 제외합니다.
-			if strings.HasPrefix(src, "data:image/") {
-				return
-			}
-
-			parsedSrc, errParseSrc := url.Parse(src)
-			parsedLink, errParseLink := url.Parse(article.Link)
-
-			if errParseSrc == nil && errParseLink == nil {
-				if article.Content != "" {
-					article.Content += "\r\n"
-				}
-
-				alt, _ := s.Attr("alt")
-				style, _ := s.Attr("style")
-
-				resolvedURL := parsedLink.ResolveReference(parsedSrc).String()
-				article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(resolvedURL), html.EscapeString(alt), html.EscapeString(style))
-			}
+		safeURL, ok := provider.SanitizeImageURL(src, article.Link)
+		if !ok {
+			return
 		}
+
+		if article.Content != "" {
+			article.Content += "\r\n"
+		}
+
+		alt, _ := s.Attr("alt")
+		style, _ := s.Attr("style")
+		safeStyle := provider.SanitizeImageStyle(style)
+		article.Content += fmt.Sprintf(`<img src="%s" alt="%s" style="%s">`, html.EscapeString(safeURL), html.EscapeString(alt), html.EscapeString(safeStyle))
 	})
 
 	return nil
