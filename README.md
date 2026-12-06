@@ -11,29 +11,42 @@
   </a>
 </p>
 
-네이버 카페, 여수시청, 여수 쌍봉초등학교 등 다양한 형태의 웹 게시판을 백그라운드에서 자동으로 모니터링·수집하여 단일 **RSS 2.0 피드**로 제공하는 Go 기반 서버 애플리케이션입니다. 외부 DB 의존성 없는 내장 SQLite3(WAL) 저장소와 스케줄 기반 사전 수집 구조를 통해 RSS 리더 요청에 즉각 응답합니다.
+네이버 카페, 여수시청, 여수 쌍봉초등학교 등 다양한 형태의 웹 게시판을 백그라운드에서 자동으로 모니터링·수집하여 표준 **RSS 2.0 피드**와 **RSS 피드 대시보드**를 제공하는 Go 기반 서버 애플리케이션입니다. 외부 DB 의존성 없는 내장 SQLite3(WAL) 저장소와 스케줄 기반 사전 수집 구조를 통해 RSS 리더 요청에 즉각 응답합니다.
 
 ## 📌 주요 기능
 
 - **다종 웹 채널 자동 크롤링 (플러그인형 Provider 구조)**
-  - **네이버 카페 (`NaverCafe`)**: 공식 JSON API 기반 목록 수집, 검색 색인 지연 필터(`crawling_delay_minutes`), 3단계 본문 수집 폴백(API → 모바일 페이지 → 네이버 검색) 지원.
-  - **여수시청 (`YeosuCityHall`)**: 4종 게시판 유형(`L_1`, `L_2`, `P`, `C`) 파싱 및 빈 게시판·마지막 페이지·웹사이트 DOM 구조 변경 자동 판별.
+  - **네이버 카페 (`NaverCafe`)**: 공식 JSON API 기반 목록 수집, 검색 색인 지연 필터(`crawling_delay_minutes`), 3단계 본문 수집 폴백(공식 API → 상세 페이지 → 네이버 검색) 지원.
+  - **여수시청 (`YeosuCityHall`)**: 4종 게시판 유형(`L_1`, `L_2`, `P`, `C`) 파싱 및 빈 게시판·마지막 페이지·웹사이트 DOM 구조 변경 자동 판별(`inspectPageStatus`).
   - **여수 쌍봉초등학교 (`SsangbongElementarySchool`)**: 사이트 보안 정책에 맞춘 `POST` 폼 요청 수집(조회 요청 재시도 허용 `WithRetryableRequest`), 2종 게시판 유형(`L_1`, `P_1`), 비공개 학교앨범 썸네일 우회 처리.
 - **고효율 백그라운드 수집 및 저장소 관리**
   - 초 단위 6필드 Cron 스케줄러(`robfig/cron/v3`)와 중복 실행 방지(`SkipIfStillRunning`) 적용.
   - 커서(Cursor) 기반 증분 수집으로 중복 트래픽 최소화, 게시글 저장 성공 시에만 커서를 전진시켜 데이터 유실 방지.
   - 서버 기동 시 `Initialize`(마이그레이션) → `SyncProviders`(마스터 동기화) → `PurgeOldArticles`(만료 삭제) → `Vacuum`(공간 회수·단편화 최적화) 순차 실행 및 동일 날짜 게시글의 결정적 정렬 보장.
 - **복원력, 동시성 제어 및 콘텐츠 보안**
-  - 7단계 책임 연쇄 HTTP `Fetcher`(로깅, User-Agent, 지수 백오프+Jitter 재시도, MIME/상태코드 검증, 10MB 본문 제한, Transport 캐시) 및 자동 인코딩 변환(EUC-KR/UTF-8) `Scraper` 내장.
+  - 책임 연쇄 HTTP `Fetcher`(로깅, 지수 백오프+Jitter 재시도, 상태코드 검증, 10MB 본문 제한, Transport 캐시 + 옵션 User-Agent/MIME 검증) 및 자동 인코딩 변환(EUC-KR/UTF-8) `Scraper` 내장.
   - `errgroup` Worker Pool 기반 병렬 본문 수집(사이트별 동시성 제한) 및 영구 접근 불가(`ErrContentUnavailable`) 시 즉시 재시도 단락(Short-circuit).
-  - 본문 이미지 `src` URL 스킴 새니타이징(`SanitizeImageURL`) 및 인라인 `style` 속성 제외로 잠재적 XSS와 일부 RSS 리더 앱의 파싱 무한로딩 차단.
+  - 본문 이미지 `src` URL 스킴 새니타이징(`SanitizeImageURL`) 및 `golang.org/x/net/html` 토크나이저 기반 `<img>` 인라인 `style` 속성 제거로 잠재적 XSS와 일부 RSS 리더 앱(Plenary 등)의 파싱 무한로딩 차단.
   - 개별 크롤러 패닉 격리(단일 로깅 및 안전한 메시지 추출), 사이클별 10분 타임아웃, `SIGINT`/`SIGTERM` 수신 시 최대 30초 Graceful Shutdown 지원.
-- **표준 RSS 2.0 서빙 및 웹 대시보드**
-  - `GET /`에서 구독 주소·게시판 목록·수집 주기·보관 기간을 한눈에 볼 수 있는 HTML 대시보드 제공.
-  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(순수 텍스트·이미지 첨부 본문의 줄바꿈 `<br/>` 자동 보정 및 `<img>` 인라인 `style` 속성 일괄 제거).
+- **RSS 피드 대시보드 및 표준 RSS 2.0 서빙**
+  - `GET /`에서 전체 구독 채널 현황·게시판 배지·수집 주기·보관 기간·원클릭 구독 버튼을 제공하는 **반응형 다크 글래스모피즘 웹 대시보드**(`//go:embed` 내장) 제공.
+  - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(`[게시판명] 제목` 포맷, 순수 텍스트 `<br/>` 자동 보정, `<img>` 인라인 `style` 일괄 제거).
   - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
 - **오류 관측 및 외부 알림 연동 (`notify-server`)**
   - 크롤링 장애, DOM 구조 변경, DB·서버 내부 오류 발생 시 사이트·채널 컨텍스트가 포함된 에러 알림을 비동기로 전송.
+
+## 🖥 RSS 피드 대시보드
+
+브라우저에서 서버 루트 경로([https://rss.darkkaiser.com/](https://rss.darkkaiser.com/))에 접속하면 별도의 프론트엔드 빌드나 외부 정적 파일 없이 바이너리에 임베드된([rss_summary.tmpl](internal/service/api/views/templates/rss_summary.tmpl)) **RSS 피드 대시보드**를 바로 확인할 수 있습니다.
+
+- **전역 정책 표시**: 상단 헤더에서 피드당 최대 수집 게시글 수(`rss_feed.max_item_count`)를 배지로 안내합니다.
+- **채널별 상태 카드**: 설정에 등록된 각 공급자를 반응형 카드 그리드(모바일 1열 자동 전환)로 렌더링하며, 카드마다 다음 정보를 제공합니다.
+  - **사이트 이름 & 원본 바로가기**: 클릭 시 대상 웹사이트(`config.url`)를 새 탭으로 열며, 피드 식별자(`id`)를 함께 표시합니다.
+  - **채널 설명 및 게시판 배지**: 사이트 설명과 수집 중인 전체 게시판 목록(`config.boards`)을 한눈에 확인할 수 있습니다.
+  - **크롤링 메타 정보**: 6필드 Cron **수집 주기**(`scheduler.time_spec`)와 DB **보관 기간**(`config.archive_days`일)을 표시합니다.
+  - **RSS 피드 구독하기 버튼**: 요청 호스트에 맞춰 동적으로 생성된 `/{id}.xml` 링크를 제공해 바로 열어보거나 주소를 복사해 RSS 리더 앱에 등록할 수 있습니다.
+
+대시보드 화면 구성, 설정 필드 매핑 및 RSS API 출력 규칙 상세는 [docs/dashboard-and-api.md](docs/dashboard-and-api.md)를 참고하세요.
 
 ## 🏗 아키텍처 한눈에 보기
 
@@ -42,7 +55,7 @@ flowchart LR
     WEB["외부 게시판 (네이버 카페 / 여수시청 / 쌍봉초)"]
     CRON["crawl.Service (Cron + Provider + Scraper + Fetcher)"]
     DB[("SQLite3 (WAL / FK Cascade)")]
-    API["api.Service (Echo v4 + 8단계 미들웨어)"]
+    API["api.Service (Echo v4 + 대시보드 + 8단계 미들웨어)"]
     CLIENT["RSS 리더 / 브라우저"]
     NOTI["notify-server"]
 
@@ -58,10 +71,11 @@ flowchart LR
 
 | 문서 | 설명 |
 | :--- | :--- |
-| [docs/architecture.md](docs/architecture.md) | 전체 아키텍처, 디렉토리 구조, 생명주기, 7단계 Fetcher / 8단계 API 미들웨어, DB 설계 |
+| [docs/dashboard-and-api.md](docs/dashboard-and-api.md) | **RSS 피드 대시보드(`GET /`)**, RSS 2.0 XML 서빙 규칙, Swagger UI, 표준 에러 응답 및 Rate Limit 가이드 |
+| [docs/architecture.md](docs/architecture.md) | 전체 아키텍처, 디렉토리 구조, 생명주기, 7단계 Fetcher / 8단계 API 미들웨어, 도메인 에러·DB 설계 |
 | [docs/configuration.md](docs/configuration.md) | `rss-feed-server.json` 전체 스키마, `RSSFEED_` 환경 변수 오버라이드, 검증 규칙, 6필드 Cron 가이드 |
-| [docs/providers.md](docs/providers.md) | `NaverCafe`·`YeosuCityHall`·`SsangbongElementarySchool` 동작 상세 및 신규 Provider 개발 가이드 |
-| [docs/deployment.md](docs/deployment.md) | 로컬 실행/테스트, Docker 멀티스테이지 빌드, SSL/TLS 인증서 연동, Jenkins CI/CD 파이프라인 |
+| [docs/providers.md](docs/providers.md) | `NaverCafe`·`YeosuCityHall`·`SsangbongElementarySchool` 동작 상세, 공통 유틸리티 및 신규 Provider 개발 가이드 |
+| [docs/deployment.md](docs/deployment.md) | 로컬 실행/테스트, Docker 멀티스테이지 빌드, SSL/TLS·리버스 프록시 연동, Jenkins CI/CD 파이프라인 |
 | [docs/swagger.yaml](docs/swagger.yaml) | Swaggo 자동 생성 OpenAPI(Swagger 2.0) 명세 ([swagger.json](docs/swagger.json)) |
 
 ## 🗄 데이터베이스 스키마
@@ -108,8 +122,8 @@ erDiagram
 
 | 영역 | 기술 / 라이브러리 |
 | :--- | :--- |
-| **Language & Runtime** | Go 1.25 (`golang.org/x/sync`, `golang.org/x/text`, `golang.org/x/time`) |
-| **Web & RSS** | Echo v4 (`labstack/echo/v4`), Gorilla Feeds (`gorilla/feeds`) |
+| **Language & Runtime** | Go 1.25 (`golang.org/x/net`, `golang.org/x/sync`, `golang.org/x/text`, `golang.org/x/time`) |
+| **Web, Dashboard & RSS** | Echo v4 (`labstack/echo/v4`), `html/template` + `embed.FS`, Gorilla Feeds (`gorilla/feeds`) |
 | **Config & Validation** | Koanf v2 (`knadh/koanf/v2`), Validator v10 (`go-playground/validator/v10`) |
 | **Crawling & Parsing** | GoQuery (`PuerkitoBio/goquery`), Cron v3 (`robfig/cron/v3`) |
 | **Database** | SQLite3 (`mattn/go-sqlite3`, CGO) |
@@ -126,11 +140,14 @@ git clone https://github.com/DarkKaiser/rss-feed-server.git
 cd rss-feed-server
 
 # 2. 설정 파일(rss-feed-server.json) 확인 후 실행
-# (로컬에서 notify-server 없이 실행하려면 debug: true 유지)
-go run ./cmd/rss-feed-server
+# - 로컬에서 notify-server 없이 실행하려면 debug: true 유지
+# - 기본 설정 포트가 80이므로 권한 없이 실행하려면 8080 등으로 오버라이드 권장
+RSSFEED_WS__LISTEN_PORT=8080 go run ./cmd/rss-feed-server
 ```
 
-설정은 `기본값 → rss-feed-server.json → RSSFEED_ 환경 변수` 순으로 병합됩니다. 예를 들어 포트를 임시로 변경하려면 `RSSFEED_WS__LISTEN_PORT=8080`으로 덮어쓸 수 있습니다. 자세한 내용은 [docs/configuration.md](docs/configuration.md)를 참고하세요.
+> Windows PowerShell에서는 `$env:RSSFEED_WS__LISTEN_PORT="8080"; go run ./cmd/rss-feed-server`로 실행한 뒤 `http://localhost:8080/`에서 대시보드를 확인할 수 있습니다.
+
+설정은 `코드 기본값 → rss-feed-server.json → RSSFEED_ 환경 변수` 순으로 병합됩니다. 자세한 내용은 [docs/configuration.md](docs/configuration.md)를 참고하세요.
 
 ### Docker 빌드 및 실행
 
@@ -156,7 +173,7 @@ docker run -d --name rss-feed-server \
   darkkaiser/rss-feed-server:latest
 ```
 
-SSL/TLS 인증서 연동 및 Jenkins 파이프라인 상세는 [docs/deployment.md](docs/deployment.md)를 참고하세요.
+SSL/TLS 인증서 연동, 리버스 프록시 구성 및 Jenkins 파이프라인 상세는 [docs/deployment.md](docs/deployment.md)를 참고하세요.
 
 ## 📖 API 엔드포인트
 
@@ -164,24 +181,25 @@ SSL/TLS 인증서 연동 및 Jenkins 파이프라인 상세는 [docs/deployment.
 
 | 메서드 | 경로 | 응답 형식 | 설명 |
 | :---: | :--- | :--- | :--- |
-| `GET` | `/` | `text/html` | 등록된 전체 RSS 피드 목록 대시보드 |
+| `GET` | `/` | `text/html; charset=UTF-8` | 등록된 전체 RSS 피드 현황 대시보드 (`https://rss.darkkaiser.com/`) |
 | `GET` | `/{id}` 또는 `/{id}.xml` | `application/rss+xml; charset=UTF-8` | 개별 채널의 RSS 2.0 XML 피드 (`Cache-Control: public, max-age=60`) |
-| `GET` | `/swagger/index.html` | `text/html` | Swagger UI 인터랙티브 API 문서 |
+| `GET` | `/swagger/index.html` | `text/html` | Swagger UI 인터랙티브 API 문서 (`https://rss.darkkaiser.com/swagger/index.html`) |
 
 ### RSS 피드 구독 예시 (기본 설정 기준)
-- **여순광 돈되는 부동산 정보 (네이버 카페)**: `https://rss.darkkaiser.com:3443/ludypang.xml`
-- **여수맘들 모여라 (네이버 카페)**: `https://rss.darkkaiser.com:3443/yeosumam.xml`
-- **행복한 여수시민들 (네이버 카페)**: `https://rss.darkkaiser.com:3443/dlsghkwlghks.xml`
-- **여수시청 소식**: `https://rss.darkkaiser.com:3443/yeosu-cityhall-news.xml`
-- **여수 쌍봉초등학교 소식**: `https://rss.darkkaiser.com:3443/ssangbong-elementary-school-news.xml`
+- **RSS 피드 대시보드**: `https://rss.darkkaiser.com/`
+- **여순광 돈되는 부동산 정보 (네이버 카페)**: `https://rss.darkkaiser.com/ludypang.xml`
+- **여수맘들 모여라 (네이버 카페)**: `https://rss.darkkaiser.com/yeosumam.xml`
+- **행복한 여수시민들 (네이버 카페)**: `https://rss.darkkaiser.com/dlsghkwlghks.xml`
+- **여수시청 소식**: `https://rss.darkkaiser.com/yeosu-cityhall-news.xml`
+- **여수 쌍봉초등학교 소식**: `https://rss.darkkaiser.com/ssangbong-elementary-school-news.xml`
 
 ## 🧪 개발 및 테스트
 
-테스트 대상 패키지 기준 전체 커버리지 **90.4%**(`errors`·`feed`·`httputil`·`crawl` 100%, `fetcher` 96.2%, `config`·`middleware` 95.8%, `scraper` 90.9%, `api` 90.7%, `provider` 90.3%)를 유지하고 있습니다.
+테스트 대상 패키지 기준 전체 커버리지 **90.6%**(`errors`·`feed`·`httputil`·`crawl` 100.0%, `fetcher` 96.6%, `config`·`middleware` 95.8%, `version` 94.8%, `scraper` 90.9%, `api` 90.7%, `provider` 90.3%, `handler/rss` 88.5%)를 유지하고 있습니다.
 
 ```bash
 # 전체 테스트 및 커버리지 리포트
-go test ./... -v -coverprofile=coverage.out
+go test ./cmd/... ./internal/... -v -coverprofile=coverage.out
 go tool cover -func=coverage.out | tail -n 1
 
 # 코드 생성 (stringer) 및 Swagger 문서 갱신
