@@ -102,6 +102,16 @@ func TestRegisterSwaggerRoutes(t *testing.T) {
 		assert.False(t, routeExists(e, http.MethodGet, "/:id"),
 			"registerSwaggerRoutes는 GET /:id 를 등록하면 안 된다")
 	})
+
+	t.Run("GET /swagger/doc.json 요청 시 200 OK와 Swagger 명세를 반환한다", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), `"swagger": "2.0"`)
+		assert.Contains(t, rec.Body.String(), `"title": "RSS Feed Server API"`)
+	})
 }
 
 // =============================================================================
