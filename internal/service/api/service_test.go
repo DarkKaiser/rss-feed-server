@@ -284,7 +284,7 @@ func TestService_waitForShutdown_ServerDiesFirst(t *testing.T) {
 		close(httpServerDone)
 
 		// e.Shutdown이 호출되지 않으므로 Echo 인스턴스가 불필요
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 
 		done := make(chan struct{})
 		go func() {
@@ -315,7 +315,7 @@ func TestService_waitForShutdown_GracefulShutdown(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		httpServerDone := make(chan struct{})
 
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 
 		done := make(chan struct{})
 

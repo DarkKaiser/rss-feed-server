@@ -1,5 +1,5 @@
 {{ define "rss_summary.tmpl" }}
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
@@ -8,29 +8,35 @@
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-color: #0f172a;
-            --card-bg: rgba(30, 41, 59, 0.45);
-            --border-color: rgba(255, 255, 255, 0.08);
+            --surface-elevated: rgba(15, 23, 42, 0.78);
+            --card-bg: rgba(30, 41, 59, 0.5);
+            --card-bg-hover: rgba(30, 41, 59, 0.72);
+            --border-color: rgba(255, 255, 255, 0.09);
+            --border-strong: rgba(255, 255, 255, 0.16);
             --accent-color: #38bdf8;
             --accent-hover: #0ea5e9;
-            --accent-glow: rgba(56, 189, 248, 0.4);
+            --accent-glow: rgba(56, 189, 248, 0.35);
+            --success-color: #34d399;
+            --success-bg: rgba(16, 185, 129, 0.16);
+            --danger-color: #f87171;
             --text-primary: #f8fafc;
             --text-secondary: #94a3b8;
-            --badge-bg: rgba(56, 189, 248, 0.15);
+            --text-muted: #64748b;
+            --badge-bg: rgba(56, 189, 248, 0.14);
             --badge-text: #7dd3fc;
             --glass-blur: blur(16px);
+            --focus-ring: 0 0 0 2px #0f172a, 0 0 0 4px #38bdf8;
         }
 
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
@@ -39,41 +45,64 @@
             background-color: var(--bg-color);
             color: var(--text-primary);
             min-height: 100vh;
-            padding: 4rem 2rem;
+            padding: 3.5rem 2rem 2.5rem;
             line-height: 1.6;
             position: relative;
             overflow-x: hidden;
         }
 
-        /* Animated Background Gradients */
-        body::before, body::after {
+        /* 배경 장식 그라디언트 */
+        body::before,
+        body::after {
             content: '';
             position: fixed;
-            width: 800px;
-            height: 800px;
+            width: 760px;
+            height: 760px;
             border-radius: 50%;
             filter: blur(140px);
-            opacity: 0.15;
+            opacity: 0.14;
             z-index: -1;
-            animation: float 25s infinite ease-in-out alternate;
+            pointer-events: none;
         }
 
         body::before {
             background: linear-gradient(135deg, #38bdf8, #818cf8);
-            top: -200px;
-            left: -200px;
-            animation-delay: -5s;
+            top: -220px;
+            left: -220px;
         }
 
         body::after {
             background: linear-gradient(135deg, #818cf8, #c084fc);
-            bottom: -200px;
-            right: -200px;
+            bottom: -220px;
+            right: -220px;
         }
 
-        @keyframes float {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(100px, 50px) scale(1.1); }
+        .svg-sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .icon {
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            flex-shrink: 0;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* 전역 키보드 포커스 링 */
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
         }
 
         .container {
@@ -81,155 +110,384 @@
             margin: 0 auto;
         }
 
+        /* 헤더 */
         header {
-            margin-bottom: 4rem;
+            margin-bottom: 2.5rem;
             text-align: center;
-            opacity: 0;
-            animation: fadeInDown 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
 
         h1 {
-            font-size: 3.25rem;
+            font-size: 3rem;
             font-weight: 800;
-            margin-bottom: 1.25rem;
+            margin-bottom: 1rem;
             letter-spacing: -0.03em;
             background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
-            text-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
 
         .subtitle {
             color: var(--accent-color);
-            font-size: 1.05rem;
-            display: flex;
+            font-size: 0.98rem;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.6rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
             font-weight: 500;
             background: var(--badge-bg);
-            padding: 0.6rem 1.5rem;
-            border-radius: 2rem;
-            width: max-content;
+            padding: 0.55rem 1.35rem;
+            border-radius: 9999px;
+            max-width: 100%;
             margin: 0 auto;
-            border: 1px solid rgba(56, 189, 248, 0.2);
+            border: 1px solid rgba(56, 189, 248, 0.22);
             box-shadow: 0 4px 12px rgba(56, 189, 248, 0.1);
         }
 
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-            gap: 2rem;
+        .subtitle-sep {
+            opacity: 0.45;
         }
 
-        .card {
+        /* 검색 및 필터 툴바 */
+        .toolbar {
             background: var(--card-bg);
             backdrop-filter: var(--glass-blur);
             -webkit-backdrop-filter: var(--glass-blur);
             border: 1px solid var(--border-color);
-            border-radius: 1.5rem;
-            padding: 2.25rem;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 1.25rem;
+            padding: 1rem 1.25rem;
+            margin-bottom: 2rem;
             display: flex;
             flex-direction: column;
+            gap: 0.9rem;
+        }
+
+        .toolbar-top {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1 1 280px;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.95rem;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.65);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.85rem;
+            padding: 0.7rem 2.5rem 0.7rem 2.65rem;
+            font-size: 0.92rem;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-input:hover {
+            border-color: var(--border-strong);
+        }
+
+        .search-input:focus {
+            border-color: rgba(56, 189, 248, 0.6);
+            background: rgba(15, 23, 42, 0.9);
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 0.6rem;
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--text-secondary);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .search-clear.visible {
+            display: inline-flex;
+        }
+
+        .search-clear:hover {
+            background: rgba(148, 163, 184, 0.28);
+            color: var(--text-primary);
+        }
+
+        .opml-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: rgba(15, 23, 42, 0.6);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 0.85rem;
+            padding: 0.7rem 1.05rem;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .opml-btn:hover {
+            border-color: rgba(56, 189, 248, 0.5);
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--accent-color);
+        }
+
+        .toolbar-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-chips {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .filter-chip {
+            border: 1px solid var(--border-color);
+            background: rgba(15, 23, 42, 0.45);
+            color: var(--text-secondary);
+            padding: 0.4rem 0.9rem;
+            border-radius: 9999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .filter-chip:hover {
+            border-color: var(--border-strong);
+            color: var(--text-primary);
+        }
+
+        .filter-chip.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.55);
+            color: #e0f2fe;
+        }
+
+        .result-count {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* 피드 그리드 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
             gap: 1.75rem;
-            opacity: 0;
-            transform: translateY(30px);
-            animation: fadeInUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            align-items: stretch;
+        }
+
+        .card {
+            --card-accent: #38bdf8;
+            --card-accent-2: #818cf8;
+            --card-accent-soft: rgba(56, 189, 248, 0.14);
+            --card-accent-border: rgba(56, 189, 248, 0.28);
+            --card-accent-text: #7dd3fc;
+
+            background: var(--card-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-color);
+            border-radius: 1.4rem;
+            padding: 1.85rem;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                        border-color 0.3s ease,
+                        box-shadow 0.3s ease,
+                        background-color 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 1.35rem;
             position: relative;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+        }
+
+        .card[hidden] {
+            display: none;
+        }
+
+        /* 사이트 유형별 시각 테마 */
+        .card[data-theme="naver"] {
+            --card-accent: #10b981;
+            --card-accent-2: #14b8a6;
+            --card-accent-soft: rgba(16, 185, 129, 0.14);
+            --card-accent-border: rgba(16, 185, 129, 0.3);
+            --card-accent-text: #6ee7b7;
+        }
+
+        .card[data-theme="yeosu"] {
+            --card-accent: #38bdf8;
+            --card-accent-2: #6366f1;
+            --card-accent-soft: rgba(56, 189, 248, 0.14);
+            --card-accent-border: rgba(56, 189, 248, 0.3);
+            --card-accent-text: #7dd3fc;
+        }
+
+        .card[data-theme="school"] {
+            --card-accent: #f59e0b;
+            --card-accent-2: #f97316;
+            --card-accent-soft: rgba(245, 158, 11, 0.14);
+            --card-accent-border: rgba(245, 158, 11, 0.3);
+            --card-accent-text: #fcd34d;
         }
 
         .card::before {
             content: '';
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 100%);
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 45%);
             pointer-events: none;
         }
 
         .card:hover {
-            transform: translateY(-8px) scale(1.02);
-            border-color: rgba(56, 189, 248, 0.4);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 24px rgba(56, 189, 248, 0.15);
-            background: rgba(30, 41, 59, 0.65);
+            transform: translateY(-5px);
+            border-color: var(--card-accent-border);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.38), 0 0 22px rgba(56, 189, 248, 0.1);
+            background: var(--card-bg-hover);
         }
 
         .card-header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
+            gap: 0.75rem;
             position: relative;
             z-index: 1;
         }
 
         .site-info {
             display: flex;
-            align-items: center;
-            gap: 1.25rem;
+            align-items: flex-start;
+            gap: 1rem;
+            min-width: 0;
+            flex: 1;
         }
 
         .site-icon {
-            width: 52px;
-            height: 52px;
-            background: linear-gradient(135deg, var(--accent-color), #818cf8);
-            border-radius: 1.125rem;
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--card-accent), var(--card-accent-2));
+            border-radius: 1rem;
             display: flex;
             align-items: center;
             justify-content: center;
             color: #fff;
-            box-shadow: 0 8px 16px rgba(56, 189, 248, 0.3);
+            font-size: 1.35rem;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25);
             flex-shrink: 0;
+        }
+
+        .site-titles {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .site-meta-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.35rem;
+        }
+
+        .site-type-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--card-accent-text);
+            background: var(--card-accent-soft);
+            border: 1px solid var(--card-accent-border);
+            padding: 0.14rem 0.55rem;
+            border-radius: 9999px;
+            letter-spacing: 0.01em;
         }
 
         .site-name-link {
             text-decoration: none;
             color: var(--text-primary);
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.4rem;
+            border-radius: 0.35rem;
             transition: color 0.2s ease;
+            max-width: 100%;
         }
 
         .site-name-link:hover {
-            color: var(--accent-color);
+            color: var(--card-accent-text);
         }
 
         .site-name {
-            font-size: 1.25rem;
+            font-size: 1.12rem;
             font-weight: 700;
             letter-spacing: -0.02em;
+            line-height: 1.35;
+            word-break: keep-all;
+        }
+
+        .external-icon {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            opacity: 0.75;
         }
 
         .site-id {
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: var(--text-secondary);
             font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-            margin-top: 0.35rem;
-            opacity: 0.8;
-            background: rgba(0,0,0,0.2);
-            padding: 0.2rem 0.5rem;
-            border-radius: 0.5rem;
-            display: inline-block;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.45rem;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .card-body {
             flex-grow: 1;
             display: flex;
             flex-direction: column;
-            gap: 1.5rem;
+            gap: 1.25rem;
             position: relative;
             z-index: 1;
         }
 
         .description {
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             color: var(--text-secondary);
-            line-height: 1.65;
+            line-height: 1.6;
             display: -webkit-box;
             -webkit-line-clamp: 3;
             line-clamp: 3;
@@ -238,48 +496,104 @@
             text-overflow: ellipsis;
         }
 
+        /* 게시판 목록 및 접기/펼치기 */
         .boards-section {
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            gap: 0.65rem;
+        }
+
+        .boards-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
         }
 
         .boards-title {
             font-size: 0.75rem;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
+            letter-spacing: 0.06em;
             color: var(--text-secondary);
-            opacity: 0.8;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .boards-count {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.08);
+            padding: 0.08rem 0.45rem;
+            border-radius: 9999px;
         }
 
         .boards-list {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.5rem;
+            gap: 0.45rem;
         }
 
         .badge {
             background: var(--badge-bg);
             color: var(--badge-text);
-            padding: 0.35rem 0.85rem;
-            border-radius: 2rem;
-            font-size: 0.8rem;
+            padding: 0.3rem 0.72rem;
+            border-radius: 9999px;
+            font-size: 0.78rem;
             font-weight: 600;
-            border: 1px solid rgba(56, 189, 248, 0.15);
+            border: 1px solid rgba(56, 189, 248, 0.16);
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+
+        .badge.badge-extra {
+            display: none;
+        }
+
+        .boards-section.expanded .badge.badge-extra,
+        .boards-section.search-expanded .badge.badge-extra {
+            display: inline-block;
+        }
+
+        .badge.badge-match {
+            background: rgba(56, 189, 248, 0.32);
+            border-color: rgba(56, 189, 248, 0.75);
+            color: #ffffff;
+        }
+
+        .boards-toggle {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-secondary);
+            border: 1px dashed var(--border-strong);
+            padding: 0.28rem 0.72rem;
+            border-radius: 9999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
             transition: all 0.2s ease;
         }
 
-        .card:hover .badge {
-            background: rgba(56, 189, 248, 0.25);
-            border-color: rgba(56, 189, 248, 0.35);
+        .boards-toggle:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--text-primary);
+            border-style: solid;
         }
 
+        .boards-empty {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* 메타 정보 */
         .meta-info {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            padding-top: 1.5rem;
+            gap: 0.9rem;
+            padding-top: 1.15rem;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
             margin-top: auto;
         }
@@ -287,166 +601,1349 @@
         .meta-item {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 0.35rem;
+            min-width: 0;
         }
 
         .meta-label {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.04em;
             font-weight: 600;
         }
 
         .meta-value {
-            font-size: 0.9rem;
-            font-weight: 500;
+            font-size: 0.88rem;
+            font-weight: 600;
             color: var(--text-primary);
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.45rem;
+            min-width: 0;
         }
 
-        .meta-value i {
+        .meta-value .icon {
+            color: var(--card-accent);
+            font-size: 1rem;
+        }
+
+        .meta-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 카드 하단 액션 바 */
+        .card-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .btn-copy {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 0.82rem 1rem;
+            border-radius: 0.95rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
+        }
+
+        .btn-copy:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.4);
+        }
+
+        .btn-copy.copied {
+            background: linear-gradient(135deg, #10b981, #059669);
+            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+        }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            background: rgba(15, 23, 42, 0.65);
+            color: var(--text-primary);
+            text-decoration: none;
+            border: 1px solid var(--border-strong);
+            padding: 0.82rem 0.9rem;
+            border-radius: 0.95rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(56, 189, 248, 0.14);
+            border-color: rgba(56, 189, 248, 0.45);
             color: var(--accent-color);
         }
 
-        .rss-link {
+        .btn-icon-only {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            flex-shrink: 0;
+        }
+
+        /* Empty State */
+        .empty-state {
+            grid-column: 1 / -1;
+            background: var(--card-bg);
+            border: 1px dashed var(--border-strong);
+            border-radius: 1.4rem;
+            padding: 3.5rem 1.5rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        .empty-state[hidden] {
+            display: none;
+        }
+
+        .empty-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 1rem;
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--text-secondary);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 0.6rem;
-            background: linear-gradient(to right, #38bdf8, #60a5fa);
-            color: #fff;
-            text-decoration: none;
-            padding: 1rem;
-            border-radius: 1.125rem;
+            font-size: 1.6rem;
+        }
+
+        .empty-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .empty-desc {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .btn-reset {
+            margin-top: 0.35rem;
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--accent-color);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 0.55rem 1.1rem;
+            border-radius: 0.75rem;
+            font-size: 0.85rem;
             font-weight: 600;
-            font-size: 0.95rem;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            z-index: 1;
-            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+            transition: background-color 0.2s ease;
         }
 
-        .rss-link::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
+        .btn-reset:hover {
+            background: rgba(56, 189, 248, 0.26);
+        }
+
+        /* 푸터 */
+        footer {
+            margin-top: 3.25rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .footer-links {
+            display: inline-flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .footer-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.35rem 0.7rem;
+            border-radius: 0.6rem;
+            border: 1px solid var(--border-color);
+            background: rgba(30, 41, 59, 0.35);
+            font-weight: 500;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .footer-link:hover {
+            color: var(--accent-color);
+            border-color: rgba(56, 189, 248, 0.4);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        /* 미리보기 드로어 */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: flex;
+            justify-content: flex-end;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+
+        .drawer-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .drawer-panel {
+            width: min(100%, 520px);
             height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-            transition: all 0.5s ease;
+            background: #0f172a;
+            border-left: 1px solid var(--border-strong);
+            box-shadow: -16px 0 48px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
 
-        .rss-link:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(56, 189, 248, 0.45);
+        .drawer-backdrop.open .drawer-panel {
+            transform: translateX(0);
         }
 
-        .rss-link:hover::after {
-            left: 100%;
+        .drawer-header {
+            padding: 1.35rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .drawer-title-wrap {
+            min-width: 0;
+        }
+
+        .drawer-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 0.2rem;
+        }
+
+        .drawer-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.35;
+        }
+
+        .drawer-subtitle {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+            margin-top: 0.25rem;
+            word-break: break-all;
+        }
+
+        .drawer-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 0.75rem;
+            border: 1px solid var(--border-color);
+            background: rgba(30, 41, 59, 0.6);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .drawer-close:hover {
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+            background: rgba(51, 65, 85, 0.8);
+        }
+
+        .drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .drawer-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            background: rgba(15, 23, 42, 0.92);
+        }
+
+        .preview-item {
+            display: block;
+            text-decoration: none;
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid var(--border-color);
+            border-radius: 0.95rem;
+            padding: 0.95rem 1.05rem;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .preview-item:hover {
+            border-color: rgba(56, 189, 248, 0.45);
+            background: rgba(30, 41, 59, 0.85);
+        }
+
+        .preview-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .preview-board-tag {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--badge-text);
+            background: var(--badge-bg);
+            padding: 0.14rem 0.55rem;
+            border-radius: 9999px;
+            max-width: 65%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .preview-date {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .preview-item-title {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.45;
+            word-break: keep-all;
+        }
+
+        .preview-item-meta {
+            margin-top: 0.4rem;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .preview-skeleton {
+            border-radius: 0.95rem;
+            height: 82px;
+            background: linear-gradient(90deg, rgba(30, 41, 59, 0.55) 25%, rgba(51, 65, 85, 0.7) 50%, rgba(30, 41, 59, 0.55) 75%);
+            background-size: 200% 100%;
+            border: 1px solid var(--border-color);
+        }
+
+        .preview-status {
+            padding: 2.5rem 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .preview-status .icon {
+            font-size: 1.8rem;
+            color: var(--text-muted);
+        }
+
+        .preview-status.error .icon {
+            color: var(--danger-color);
+        }
+
+        /* 토스트 알림 */
+        .toast {
+            position: fixed;
+            bottom: 1.75rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(18px);
+            background: rgba(15, 23, 42, 0.96);
+            color: var(--text-primary);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+            padding: 0.72rem 1.2rem;
+            border-radius: 9999px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 1200;
+            max-width: calc(100vw - 2rem);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast .icon {
+            color: var(--success-color);
+        }
+
+        .toast.error {
+            border-color: rgba(248, 113, 113, 0.55);
+        }
+
+        .toast.error .icon {
+            color: var(--danger-color);
+        }
+
+        /* 모션 허용 환경에서만 애니메이션 활성화 */
+        @media (prefers-reduced-motion: no-preference) {
+            body::before,
+            body::after {
+                animation: float 26s infinite ease-in-out alternate;
+            }
+
+            body::before {
+                animation-delay: -5s;
+            }
+
+            header {
+                animation: fadeInDown 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+            }
+
+            .card {
+                animation: fadeInUp 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+                animation-delay: calc(var(--card-index, 0) * 0.05s);
+            }
+
+            .preview-skeleton {
+                animation: shimmer 1.4s infinite linear;
+            }
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(90px, 45px) scale(1.08); }
         }
 
         @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(30px); }
+            from { opacity: 0; transform: translateY(18px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
         @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-30px); }
+            from { opacity: 0; transform: translateY(-16px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
         @media (max-width: 768px) {
-            body { padding: 2rem 1.25rem; }
-            h1 { font-size: 2.25rem; }
-            .grid { grid-template-columns: 1fr; }
-            .card { padding: 1.75rem; }
+            body { padding: 2rem 1.1rem 2rem; }
+            h1 { font-size: 2.15rem; }
+            .subtitle { font-size: 0.86rem; padding: 0.5rem 1rem; }
+            .toolbar { padding: 0.9rem 1rem; }
+            .card { padding: 1.5rem; }
+            .opml-btn { width: 100%; }
+            .drawer-panel { width: 100%; }
+            footer { justify-content: center; text-align: center; }
         }
     </style>
 </head>
 <body>
+    <!-- 인라인 SVG 아이콘 스프라이트 (외부 CDN 의존 제거) -->
+    <svg class="svg-sprite" aria-hidden="true">
+        <symbol id="icon-rss" viewBox="0 0 24 24">
+            <path d="M4 11a9 9 0 0 1 9 9" />
+            <path d="M4 4a16 16 0 0 1 16 16" />
+            <circle cx="5" cy="19" r="1" />
+        </symbol>
+        <symbol id="icon-info" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+        </symbol>
+        <symbol id="icon-external-link" viewBox="0 0 24 24">
+            <path d="M15 3h6v6" />
+            <path d="M10 14 21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </symbol>
+        <symbol id="icon-copy" viewBox="0 0 24 24">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24">
+            <path d="M20 6 9 17l-5-5" />
+        </symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24">
+            <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+            <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+        </symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+        </symbol>
+        <symbol id="icon-calendar-clock" viewBox="0 0 24 24">
+            <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h5" />
+            <circle cx="16" cy="16" r="6" />
+            <path d="M16 14v2l1 1" />
+        </symbol>
+        <symbol id="icon-archive" viewBox="0 0 24 24">
+            <rect width="20" height="5" x="2" y="3" rx="1" />
+            <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+            <path d="M10 12h4" />
+        </symbol>
+        <symbol id="icon-file-code" viewBox="0 0 24 24">
+            <path d="M10 12.5 8 15l2 2.5" />
+            <path d="m14 12.5 2 2.5-2 2.5" />
+            <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+        </symbol>
+        <symbol id="icon-inbox" viewBox="0 0 24 24">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+            <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+        </symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M8 16H3v5" />
+        </symbol>
+    </svg>
+
+    {{ $baseURL := .baseURL }}
+    {{ $boardLimit := boardPreviewLimit }}
+
     <div class="container">
         <header>
             <h1>RSS 피드 대시보드</h1>
+            {{ if .feedConfig }}
             <div class="subtitle">
-                <i data-lucide="info" size="18"></i>
-                최대 수집 게시글 수: <strong>{{ .feedConfig.MaxItemCount }}</strong>개
+                <svg class="icon" aria-hidden="true"><use href="#icon-info" /></svg>
+                <span>총 <strong>{{ len .feedConfig.Providers }}</strong>개 채널</span>
+                <span class="subtitle-sep" aria-hidden="true">·</span>
+                <span>피드당 최대 <strong>{{ .feedConfig.MaxItemCount }}</strong>건 제공</span>
             </div>
+            {{ end }}
         </header>
 
-        <main class="grid">
-            {{ $baseURL := .baseURL }}
-            {{ range .feedConfig.Providers }}
-            <section class="card">
-                <div class="card-header">
-                    <div class="site-info">
-                        <div class="site-icon">
-                            <i data-lucide="rss" size="24"></i>
-                        </div>
-                        <div>
-                            <a href="{{ .Config.URL }}" target="_blank" class="site-name-link">
-                                <span class="site-name">{{ .Config.Name }}</span>
-                                <i data-lucide="external-link" size="14" style="opacity: 0.6; color: var(--text-secondary);"></i>
-                            </a>
-                            <div class="site-id">{{ .ID }}</div>
-                        </div>
-                    </div>
+        {{ if and .feedConfig (gt (len .feedConfig.Providers) 0) }}
+        <section class="toolbar" aria-label="피드 검색 및 필터">
+            <div class="toolbar-top">
+                <div class="search-box">
+                    <svg class="icon search-icon" aria-hidden="true"><use href="#icon-search" /></svg>
+                    <input
+                        id="feed-search"
+                        class="search-input"
+                        type="search"
+                        placeholder="채널명, 게시판명, 키워드로 검색... (단축키 /)"
+                        autocomplete="off"
+                        aria-label="채널 및 게시판 검색"
+                    >
+                    <button
+                        id="search-clear"
+                        type="button"
+                        class="search-clear"
+                        aria-label="검색어 지우기"
+                        title="검색어 지우기"
+                    >
+                        <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                    </button>
                 </div>
 
-                <div class="card-body">
-                    <p class="description">{{ .Config.Description }}</p>
-                    
-                    <div class="boards-section">
-                        <div class="boards-title">게시판 목록</div>
-                        <div class="boards-list">
-                            {{ range .Config.Boards }}
-                            <span class="badge">{{ .Name }}</span>
+                <button id="export-opml-btn" type="button" class="opml-btn" title="현재 표시된 피드 목록을 OPML 2.0 파일로 내려받습니다">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
+                    <span>OPML 내보내기</span>
+                </button>
+            </div>
+
+            <div class="toolbar-bottom">
+                <div class="filter-chips" role="group" aria-label="사이트 유형 필터">
+                    <button type="button" class="filter-chip active" data-site-filter="all" aria-pressed="true">전체</button>
+                    {{ range uniqueSiteTypes .feedConfig.Providers }}
+                    <button type="button" class="filter-chip" data-site-filter="{{ . }}" aria-pressed="false">{{ siteLabel . }}</button>
+                    {{ end }}
+                </div>
+                <div id="result-count" class="result-count" aria-live="polite">
+                    전체 {{ len .feedConfig.Providers }}개 채널
+                </div>
+            </div>
+        </section>
+        {{ end }}
+
+        <main id="feed-grid" class="grid">
+            {{ if and .feedConfig (gt (len .feedConfig.Providers) 0) }}
+                {{ range $idx, $p := .feedConfig.Providers }}
+                {{ $feedURL := printf "%s/%s.xml" $baseURL $p.ID }}
+                <section
+                    class="card"
+                    style="--card-index: {{ if lt $idx 6 }}{{ $idx }}{{ else }}6{{ end }};"
+                    data-theme="{{ siteTheme $p.Site }}"
+                    data-site="{{ $p.Site }}"
+                    data-site-label="{{ siteLabel $p.Site }}"
+                    data-id="{{ $p.ID }}"
+                    data-name="{{ $p.Config.Name }}"
+                    data-url="{{ $p.Config.URL }}"
+                    data-feed-url="{{ $feedURL }}"
+                    data-search="{{ providerSearchText $p }}"
+                >
+                    <div class="card-header">
+                        <div class="site-info">
+                            <div class="site-icon" aria-hidden="true">
+                                <svg class="icon"><use href="#icon-rss" /></svg>
+                            </div>
+                            <div class="site-titles">
+                                <a href="{{ $p.Config.URL }}" target="_blank" rel="noopener noreferrer" class="site-name-link">
+                                    <span class="site-name">{{ $p.Config.Name }}</span>
+                                    <svg class="icon external-icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                                </a>
+                                <div class="site-meta-row">
+                                    <span class="site-type-pill">{{ siteLabel $p.Site }}</span>
+                                    <span class="site-id" title="피드 식별자: {{ $p.ID }}">/{{ $p.ID }}.xml</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        {{ if $p.Config.Description }}
+                        <p class="description">{{ $p.Config.Description }}</p>
+                        {{ end }}
+
+                        <div class="boards-section">
+                            <div class="boards-header">
+                                <div class="boards-title">
+                                    <span>게시판 목록</span>
+                                    <span class="boards-count">{{ len $p.Config.Boards }}</span>
+                                </div>
+                            </div>
+                            {{ if gt (len $p.Config.Boards) 0 }}
+                            <div class="boards-list">
+                                {{ range $bIdx, $b := $p.Config.Boards }}
+                                <span
+                                    class="badge{{ if ge $bIdx $boardLimit }} badge-extra{{ end }}"
+                                    data-board-name="{{ $b.Name }}"
+                                    {{ if $b.Category }}title="분류: {{ $b.Category }}"{{ end }}
+                                >{{ $b.Name }}</span>
+                                {{ end }}
+                                {{ if gt (len $p.Config.Boards) $boardLimit }}
+                                {{ $remain := sub (len $p.Config.Boards) $boardLimit }}
+                                <button
+                                    type="button"
+                                    class="boards-toggle"
+                                    data-remain="{{ $remain }}"
+                                    aria-expanded="false"
+                                >+{{ $remain }}개 더보기</button>
+                                {{ end }}
+                            </div>
+                            {{ else }}
+                            <p class="boards-empty">등록된 게시판이 없습니다.</p>
                             {{ end }}
                         </div>
+
+                        <div class="meta-info">
+                            <div class="meta-item">
+                                <div class="meta-label">수집 주기</div>
+                                <div class="meta-value" title="Cron 표현식: {{ $p.Scheduler.TimeSpec }}">
+                                    <svg class="icon" aria-hidden="true"><use href="#icon-calendar-clock" /></svg>
+                                    <span class="meta-text">{{ formatCronSchedule $p.Scheduler.TimeSpec }}</span>
+                                </div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-label">보관 기간</div>
+                                <div class="meta-value">
+                                    <svg class="icon" aria-hidden="true"><use href="#icon-archive" /></svg>
+                                    <span class="meta-text">{{ formatArchiveDays $p.Config.ArchiveDays }}</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="meta-info">
-                        <div class="meta-item">
-                            <div class="meta-label">수집 주기</div>
-                            <div class="meta-value">
-                                <i data-lucide="calendar-clock" size="16"></i>
-                                {{ .Scheduler.TimeSpec }}
-                            </div>
-                        </div>
-                        <div class="meta-item">
-                            <div class="meta-label">보관 기간</div>
-                            <div class="meta-value">
-                                <i data-lucide="archive" size="16"></i>
-                                {{ .Config.ArchiveDays }}일
-                            </div>
-                        </div>
+                    <div class="card-actions">
+                        <button
+                            type="button"
+                            class="btn-copy"
+                            data-copy-url="{{ $feedURL }}"
+                            aria-label="{{ $p.Config.Name }} RSS 주소 복사"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                            <span class="btn-copy-label">RSS 주소 복사</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="btn-secondary btn-preview"
+                            data-preview-id="{{ $p.ID }}"
+                            data-preview-name="{{ $p.Config.Name }}"
+                            data-preview-url="{{ $feedURL }}"
+                            aria-label="{{ $p.Config.Name }} 최근 글 미리보기"
+                            title="최근 수집된 게시글 미리보기"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-eye" /></svg>
+                            <span>미리보기</span>
+                        </button>
+                        <a
+                            href="{{ $feedURL }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn-secondary btn-icon-only"
+                            aria-label="{{ $p.Config.Name }} RSS XML 새 탭으로 열기"
+                            title="RSS XML 원본 열기"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                        </a>
                     </div>
+                </section>
+                {{ end }}
+
+                <div id="filter-empty-state" class="empty-state" hidden>
+                    <div class="empty-icon" aria-hidden="true">
+                        <svg class="icon"><use href="#icon-search" /></svg>
+                    </div>
+                    <div class="empty-title">일치하는 RSS 피드가 없습니다</div>
+                    <p class="empty-desc">다른 키워드로 검색하거나 사이트 필터를 초기화해 보세요.</p>
+                    <button id="reset-filters-btn" type="button" class="btn-reset">필터 초기화</button>
                 </div>
-
-                <a href="{{ $baseURL }}/{{ .ID }}.xml" target="_blank" class="rss-link">
-                    <i data-lucide="radio" size="18"></i>
-                    RSS 피드 구독하기
-                </a>
-            </section>
+            {{ else }}
+                <div class="empty-state">
+                    <div class="empty-icon" aria-hidden="true">
+                        <svg class="icon"><use href="#icon-inbox" /></svg>
+                    </div>
+                    <div class="empty-title">등록된 RSS 피드 채널이 없습니다</div>
+                    <p class="empty-desc">설정 파일(<code>rss-feed-server.json</code>)에 공급자를 추가한 뒤 서버를 다시 시작해 주세요.</p>
+                </div>
             {{ end }}
         </main>
+
+        <footer>
+            <span>RSS Feed Server · 표준 RSS 2.0 피드 대시보드</span>
+            <div class="footer-links">
+                <a href="/swagger/index.html" target="_blank" rel="noopener noreferrer" class="footer-link">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-file-code" /></svg>
+                    <span>API 문서 (Swagger UI)</span>
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 최신 게시글 미리보기 드로어 -->
+    <div id="preview-drawer" class="drawer-backdrop" aria-hidden="true">
+        <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="preview-drawer-title">
+            <div class="drawer-header">
+                <div class="drawer-title-wrap">
+                    <div class="drawer-eyebrow">최근 수집 게시글 미리보기</div>
+                    <h2 id="preview-drawer-title" class="drawer-title">피드 불러오는 중...</h2>
+                    <div id="preview-drawer-url" class="drawer-subtitle"></div>
+                </div>
+                <button id="preview-close-btn" type="button" class="drawer-close" aria-label="미리보기 닫기" title="닫기 (Esc)">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                </button>
+            </div>
+            <div id="preview-drawer-body" class="drawer-body"></div>
+            <div class="drawer-footer">
+                <button id="preview-copy-btn" type="button" class="btn-copy">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                    <span class="btn-copy-label">RSS 주소 복사</span>
+                </button>
+                <a id="preview-open-xml" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                    <span>XML 열기</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 토스트 알림 -->
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+        <svg class="icon" aria-hidden="true"><use id="toast-icon-use" href="#icon-check" /></svg>
+        <span id="toast-message"></span>
     </div>
 
     <script>
-        // Lucide 아이콘 렌더링
-        lucide.createIcons();
-        
-        // 카드에 순차적 렌더링 딜레이 추가 (애니메이션)
-        document.addEventListener("DOMContentLoaded", () => {
-            document.querySelectorAll('.card').forEach((card, index) => {
-                card.style.animationDelay = `${index * 0.15 + 0.2}s`;
+        (() => {
+            const cards = Array.from(document.querySelectorAll('#feed-grid .card'));
+            const searchInput = document.getElementById('feed-search');
+            const searchClearBtn = document.getElementById('search-clear');
+            const filterChips = Array.from(document.querySelectorAll('[data-site-filter]'));
+            const resultCountEl = document.getElementById('result-count');
+            const filterEmptyEl = document.getElementById('filter-empty-state');
+            const resetFiltersBtn = document.getElementById('reset-filters-btn');
+            const exportOpmlBtn = document.getElementById('export-opml-btn');
+
+            const toastEl = document.getElementById('toast');
+            const toastMsgEl = document.getElementById('toast-message');
+            const toastIconUse = document.getElementById('toast-icon-use');
+
+            const drawerBackdrop = document.getElementById('preview-drawer');
+            const drawerTitleEl = document.getElementById('preview-drawer-title');
+            const drawerUrlEl = document.getElementById('preview-drawer-url');
+            const drawerBodyEl = document.getElementById('preview-drawer-body');
+            const drawerCloseBtn = document.getElementById('preview-close-btn');
+            const drawerCopyBtn = document.getElementById('preview-copy-btn');
+            const drawerOpenXmlLink = document.getElementById('preview-open-xml');
+
+            let activeSiteFilter = 'all';
+            let toastTimer = null;
+            let previewAbortController = null;
+            let lastFocusedEl = null;
+            let currentPreviewState = null;
+
+            /* ---------------------------------------------------------------
+             * 토스트 알림
+             * --------------------------------------------------------------- */
+            function showToast(message, isError = false) {
+                if (!toastEl || !toastMsgEl) return;
+                toastMsgEl.textContent = message;
+                toastEl.classList.toggle('error', isError);
+                if (toastIconUse) {
+                    toastIconUse.setAttribute('href', isError ? '#icon-alert' : '#icon-check');
+                }
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('show');
+                }, 2400);
+            }
+
+            /* ---------------------------------------------------------------
+             * 클립보드 복사 (HTTPS Clipboard API + 비보안 환경 폴백)
+             * --------------------------------------------------------------- */
+            async function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    return;
+                }
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                if (!ok) {
+                    throw new Error('copy failed');
+                }
+            }
+
+            function bindCopyButton(btn, getUrl) {
+                if (!btn) return;
+                let resetTimer = null;
+                btn.addEventListener('click', async () => {
+                    const url = getUrl();
+                    if (!url) return;
+                    try {
+                        await copyText(url);
+                        const labelEl = btn.querySelector('.btn-copy-label');
+                        const iconUse = btn.querySelector('use');
+                        btn.classList.add('copied');
+                        if (labelEl) labelEl.textContent = '복사됨!';
+                        if (iconUse) iconUse.setAttribute('href', '#icon-check');
+                        showToast('RSS 피드 주소가 클립보드에 복사되었습니다.');
+
+                        clearTimeout(resetTimer);
+                        resetTimer = setTimeout(() => {
+                            btn.classList.remove('copied');
+                            if (labelEl) labelEl.textContent = 'RSS 주소 복사';
+                            if (iconUse) iconUse.setAttribute('href', '#icon-copy');
+                        }, 2000);
+                    } catch {
+                        showToast('주소 복사에 실패했습니다. 직접 복사해 주세요.', true);
+                    }
+                });
+            }
+
+            document.querySelectorAll('.card .btn-copy').forEach((btn) => {
+                bindCopyButton(btn, () => btn.dataset.copyUrl || '');
             });
-        });
+            bindCopyButton(drawerCopyBtn, () => (currentPreviewState ? currentPreviewState.feedURL : ''));
+
+            /* ---------------------------------------------------------------
+             * 게시판 배지 접기 / 펼치기
+             * --------------------------------------------------------------- */
+            document.querySelectorAll('.boards-toggle').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const section = btn.closest('.boards-section');
+                    if (!section) return;
+                    const expanded = section.classList.toggle('expanded');
+                    btn.setAttribute('aria-expanded', String(expanded));
+                    btn.textContent = expanded ? '접기' : `+${btn.dataset.remain}개 더보기`;
+                });
+            });
+
+            /* ---------------------------------------------------------------
+             * 실시간 검색 및 사이트 유형 필터
+             * --------------------------------------------------------------- */
+            function applyFilters() {
+                const rawQuery = searchInput ? searchInput.value.trim() : '';
+                const query = rawQuery.toLowerCase();
+
+                if (searchClearBtn) {
+                    searchClearBtn.classList.toggle('visible', rawQuery.length > 0);
+                }
+
+                let visibleCount = 0;
+
+                cards.forEach((card) => {
+                    const matchesSite = activeSiteFilter === 'all' || card.dataset.site === activeSiteFilter;
+                    const searchText = card.dataset.search || '';
+                    const matchesQuery = query === '' || searchText.includes(query);
+                    const visible = matchesSite && matchesQuery;
+                    card.hidden = !visible;
+
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+
+                    // 검색어에 매칭된 게시판 배지 하이라이트 및 접힌 배지 자동 펼침
+                    const boardsSection = card.querySelector('.boards-section');
+                    if (boardsSection) {
+                        let extraMatched = false;
+                        boardsSection.querySelectorAll('.badge').forEach((badge) => {
+                            const name = (badge.dataset.boardName || badge.textContent || '').toLowerCase();
+                            const matched = query !== '' && name.includes(query);
+                            badge.classList.toggle('badge-match', matched);
+                            if (matched && badge.classList.contains('badge-extra')) {
+                                extraMatched = true;
+                            }
+                        });
+                        boardsSection.classList.toggle('search-expanded', extraMatched);
+                    }
+                });
+
+                if (resultCountEl) {
+                    if (activeSiteFilter === 'all' && query === '') {
+                        resultCountEl.textContent = `전체 ${cards.length}개 채널`;
+                    } else {
+                        resultCountEl.textContent = `${visibleCount} / ${cards.length}개 채널 표시 중`;
+                    }
+                }
+
+                if (filterEmptyEl) {
+                    filterEmptyEl.hidden = visibleCount > 0;
+                }
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', applyFilters);
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        if (searchInput.value) {
+                            searchInput.value = '';
+                            applyFilters();
+                        } else {
+                            searchInput.blur();
+                        }
+                    }
+                });
+            }
+
+            if (searchClearBtn) {
+                searchClearBtn.addEventListener('click', () => {
+                    if (!searchInput) return;
+                    searchInput.value = '';
+                    applyFilters();
+                    searchInput.focus();
+                });
+            }
+
+            filterChips.forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    activeSiteFilter = chip.dataset.siteFilter || 'all';
+                    filterChips.forEach((c) => {
+                        const isActive = c === chip;
+                        c.classList.toggle('active', isActive);
+                        c.setAttribute('aria-pressed', String(isActive));
+                    });
+                    applyFilters();
+                });
+            });
+
+            if (resetFiltersBtn) {
+                resetFiltersBtn.addEventListener('click', () => {
+                    activeSiteFilter = 'all';
+                    if (searchInput) searchInput.value = '';
+                    filterChips.forEach((c) => {
+                        const isAll = c.dataset.siteFilter === 'all';
+                        c.classList.toggle('active', isAll);
+                        c.setAttribute('aria-pressed', String(isAll));
+                    });
+                    applyFilters();
+                    if (searchInput) searchInput.focus();
+                });
+            }
+
+            // 전역 단축키: '/' 로 검색창 포커스, 'Escape' 로 드로어 닫기
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && drawerBackdrop && drawerBackdrop.classList.contains('open')) {
+                    closePreviewDrawer();
+                    return;
+                }
+                if (
+                    e.key === '/' &&
+                    searchInput &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    !e.altKey &&
+                    document.activeElement !== searchInput &&
+                    !(drawerBackdrop && drawerBackdrop.classList.contains('open'))
+                ) {
+                    const tag = document.activeElement ? document.activeElement.tagName : '';
+                    if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+                        e.preventDefault();
+                        searchInput.focus();
+                        searchInput.select();
+                    }
+                }
+            });
+
+            /* ---------------------------------------------------------------
+             * OPML 2.0 일괄 내보내기
+             * --------------------------------------------------------------- */
+            function escapeXML(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&apos;');
+            }
+
+            if (exportOpmlBtn) {
+                exportOpmlBtn.addEventListener('click', () => {
+                    const visibleCards = cards.filter((c) => !c.hidden);
+                    if (visibleCards.length === 0) {
+                        showToast('내보낼 RSS 피드가 없습니다.', true);
+                        return;
+                    }
+
+                    const outlines = visibleCards
+                        .map((card) => {
+                            const title = escapeXML(card.dataset.name || card.dataset.id);
+                            const xmlUrl = escapeXML(card.dataset.feedUrl);
+                            const htmlUrl = escapeXML(card.dataset.url);
+                            const category = escapeXML(card.dataset.siteLabel || '');
+                            return `      <outline type="rss" text="${title}" title="${title}" xmlUrl="${xmlUrl}" htmlUrl="${htmlUrl}" category="${category}" />`;
+                        })
+                        .join('\n');
+
+                    const nowUTC = new Date().toUTCString();
+                    const opml = [
+                        '<?xml version="1.0" encoding="UTF-8"?>',
+                        '<opml version="2.0">',
+                        '  <head>',
+                        '    <title>RSS Feed Server Subscriptions</title>',
+                        `    <dateCreated>${escapeXML(nowUTC)}</dateCreated>`,
+                        '  </head>',
+                        '  <body>',
+                        '    <outline text="RSS Feed Server" title="RSS Feed Server">',
+                        outlines,
+                        '    </outline>',
+                        '  </body>',
+                        '</opml>',
+                        ''
+                    ].join('\n');
+
+                    const blob = new Blob([opml], { type: 'text/x-opml+xml;charset=utf-8' });
+                    const objectUrl = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = objectUrl;
+                    link.download = 'rss-feeds.opml';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(objectUrl);
+
+                    showToast(`${visibleCards.length}개 피드를 OPML 파일로 내보냈습니다.`);
+                });
+            }
+
+            /* ---------------------------------------------------------------
+             * 최신 게시글 미리보기 드로어 (동일 오리진 /{id}.xml 직접 파싱)
+             * --------------------------------------------------------------- */
+            function isSafeHttpURL(raw) {
+                try {
+                    const u = new URL(raw, window.location.origin);
+                    return u.protocol === 'http:' || u.protocol === 'https:';
+                } catch {
+                    return false;
+                }
+            }
+
+            function formatRelativeDate(rawDate) {
+                if (!rawDate) return '';
+                const d = new Date(rawDate);
+                if (Number.isNaN(d.getTime())) return rawDate;
+
+                const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+                if (diffSec < 60 && diffSec >= 0) return '방금 전';
+                const diffMin = Math.floor(diffSec / 60);
+                if (diffMin < 60 && diffMin > 0) return `${diffMin}분 전`;
+                const diffHour = Math.floor(diffMin / 60);
+                if (diffHour < 24 && diffHour > 0) return `${diffHour}시간 전`;
+                const diffDay = Math.floor(diffHour / 24);
+                if (diffDay < 7 && diffDay > 0) return `${diffDay}일 전`;
+
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                return `${yyyy}.${mm}.${dd}`;
+            }
+
+            function splitBoardPrefix(rawTitle) {
+                const match = /^\[([^\]]+)\]\s*(.*)$/.exec(rawTitle || '');
+                if (match) {
+                    return { board: match[1].trim(), title: match[2].trim() || rawTitle };
+                }
+                return { board: '', title: rawTitle || '(제목 없음)' };
+            }
+
+            function renderPreviewSkeletons() {
+                drawerBodyEl.replaceChildren();
+                for (let i = 0; i < 4; i += 1) {
+                    const sk = document.createElement('div');
+                    sk.className = 'preview-skeleton';
+                    drawerBodyEl.appendChild(sk);
+                }
+            }
+
+            function renderPreviewMessage(iconId, text, isError = false, onRetry = null) {
+                drawerBodyEl.replaceChildren();
+                const wrap = document.createElement('div');
+                wrap.className = isError ? 'preview-status error' : 'preview-status';
+
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'icon');
+                svg.setAttribute('aria-hidden', 'true');
+                const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+                use.setAttribute('href', iconId);
+                svg.appendChild(use);
+
+                const p = document.createElement('p');
+                p.textContent = text;
+
+                wrap.appendChild(svg);
+                wrap.appendChild(p);
+
+                if (onRetry) {
+                    const retryBtn = document.createElement('button');
+                    retryBtn.type = 'button';
+                    retryBtn.className = 'btn-reset';
+                    retryBtn.textContent = '다시 시도';
+                    retryBtn.addEventListener('click', onRetry);
+                    wrap.appendChild(retryBtn);
+                }
+
+                drawerBodyEl.appendChild(wrap);
+            }
+
+            async function loadPreviewFeed(state) {
+                if (previewAbortController) {
+                    previewAbortController.abort();
+                }
+                previewAbortController = new AbortController();
+                renderPreviewSkeletons();
+
+                try {
+                    const fetchPath = `/${encodeURIComponent(state.id)}.xml`;
+                    const res = await fetch(fetchPath, {
+                        signal: previewAbortController.signal,
+                        headers: { Accept: 'application/rss+xml, application/xml, text/xml' }
+                    });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                    const xmlText = await res.text();
+                    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+                    if (doc.querySelector('parsererror')) {
+                        throw new Error('XML 파싱 오류');
+                    }
+
+                    const items = Array.from(doc.querySelectorAll('item')).slice(0, 10);
+                    if (items.length === 0) {
+                        renderPreviewMessage('#icon-inbox', '아직 수집된 게시글이 없습니다.');
+                        return;
+                    }
+
+                    drawerBodyEl.replaceChildren();
+                    items.forEach((item) => {
+                        const rawTitle = (item.querySelector('title')?.textContent || '').trim();
+                        const link = (item.querySelector('link')?.textContent || '').trim();
+                        const author = (item.querySelector('author')?.textContent || '').trim();
+                        const pubDate = (item.querySelector('pubDate')?.textContent || '').trim();
+                        const { board, title } = splitBoardPrefix(rawTitle);
+
+                        const container = isSafeHttpURL(link) ? document.createElement('a') : document.createElement('div');
+                        container.className = 'preview-item';
+                        if (container.tagName === 'A') {
+                            container.href = link;
+                            container.target = '_blank';
+                            container.rel = 'noopener noreferrer';
+                        }
+
+                        const top = document.createElement('div');
+                        top.className = 'preview-item-top';
+
+                        if (board) {
+                            const tag = document.createElement('span');
+                            tag.className = 'preview-board-tag';
+                            tag.textContent = board;
+                            top.appendChild(tag);
+                        }
+
+                        if (pubDate) {
+                            const dateEl = document.createElement('span');
+                            dateEl.className = 'preview-date';
+                            dateEl.textContent = formatRelativeDate(pubDate);
+                            dateEl.title = pubDate;
+                            top.appendChild(dateEl);
+                        }
+
+                        const titleEl = document.createElement('div');
+                        titleEl.className = 'preview-item-title';
+                        titleEl.textContent = title;
+
+                        if (top.childNodes.length > 0) {
+                            container.appendChild(top);
+                        }
+                        container.appendChild(titleEl);
+
+                        if (author) {
+                            const meta = document.createElement('div');
+                            meta.className = 'preview-item-meta';
+                            meta.textContent = `작성자: ${author}`;
+                            container.appendChild(meta);
+                        }
+
+                        drawerBodyEl.appendChild(container);
+                    });
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    renderPreviewMessage(
+                        '#icon-alert',
+                        '피드 게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+                        true,
+                        () => loadPreviewFeed(state)
+                    );
+                }
+            }
+
+            function openPreviewDrawer(state, triggerEl) {
+                if (!drawerBackdrop) return;
+                lastFocusedEl = triggerEl || document.activeElement;
+                currentPreviewState = state;
+
+                if (drawerTitleEl) drawerTitleEl.textContent = state.name;
+                if (drawerUrlEl) drawerUrlEl.textContent = state.feedURL;
+                if (drawerOpenXmlLink) drawerOpenXmlLink.href = state.feedURL;
+
+                drawerBackdrop.classList.add('open');
+                drawerBackdrop.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+
+                if (drawerCloseBtn) drawerCloseBtn.focus();
+                loadPreviewFeed(state);
+            }
+
+            function closePreviewDrawer() {
+                if (!drawerBackdrop) return;
+                if (previewAbortController) {
+                    previewAbortController.abort();
+                    previewAbortController = null;
+                }
+                drawerBackdrop.classList.remove('open');
+                drawerBackdrop.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = '';
+
+                if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                    lastFocusedEl.focus();
+                }
+            }
+
+            document.querySelectorAll('.btn-preview').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    openPreviewDrawer(
+                        {
+                            id: btn.dataset.previewId || '',
+                            name: btn.dataset.previewName || '',
+                            feedURL: btn.dataset.previewUrl || ''
+                        },
+                        btn
+                    );
+                });
+            });
+
+            if (drawerCloseBtn) {
+                drawerCloseBtn.addEventListener('click', closePreviewDrawer);
+            }
+
+            if (drawerBackdrop) {
+                drawerBackdrop.addEventListener('click', (e) => {
+                    if (e.target === drawerBackdrop) {
+                        closePreviewDrawer();
+                    }
+                });
+            }
+        })();
     </script>
 </body>
 </html>

@@ -37,14 +37,11 @@
 
 ## 🖥 RSS 피드 대시보드
 
-브라우저에서 서버 루트 경로([https://rss.darkkaiser.com/](https://rss.darkkaiser.com/))에 접속하면 별도의 프론트엔드 빌드나 외부 정적 파일 없이 바이너리에 임베드된([rss_summary.tmpl](internal/service/api/views/templates/rss_summary.tmpl)) **RSS 피드 대시보드**를 바로 확인할 수 있습니다.
+브라우저에서 서버 루트 경로([https://rss.darkkaiser.com/](https://rss.darkkaiser.com/))에 접속하면 별도의 프론트엔드 빌드나 외부 아이콘 CDN 없이 바이너리에 임베드된([rss_summary.tmpl](internal/service/api/views/templates/rss_summary.tmpl)) **RSS 피드 대시보드**를 바로 확인할 수 있습니다.
 
-- **전역 정책 표시**: 상단 헤더에서 피드당 최대 수집 게시글 수(`rss_feed.max_item_count`)를 배지로 안내합니다.
-- **채널별 상태 카드**: 설정에 등록된 각 공급자를 반응형 카드 그리드(모바일 1열 자동 전환)로 렌더링하며, 카드마다 다음 정보를 제공합니다.
-  - **사이트 이름 & 원본 바로가기**: 클릭 시 대상 웹사이트(`config.url`)를 새 탭으로 열며, 피드 식별자(`id`)를 함께 표시합니다.
-  - **채널 설명 및 게시판 배지**: 사이트 설명과 수집 중인 전체 게시판 목록(`config.boards`)을 한눈에 확인할 수 있습니다.
-  - **크롤링 메타 정보**: 6필드 Cron **수집 주기**(`scheduler.time_spec`)와 DB **보관 기간**(`config.archive_days`일)을 표시합니다.
-  - **RSS 피드 구독하기 버튼**: 요청 호스트에 맞춰 동적으로 생성된 `/{id}.xml` 링크를 제공해 바로 열어보거나 주소를 복사해 RSS 리더 앱에 등록할 수 있습니다.
+- **통합 검색·필터 및 OPML 내보내기**: 채널명·게시판명·카테고리 실시간 검색(단축키 `/`), 사이트 유형 필터 칩, RSS 리더 일괄 구독용 **OPML 2.0 내보내기**를 지원합니다.
+- **원클릭 구독 & 최근 글 미리보기**: 카드마다 **RSS 주소 복사**(토스트 피드백), 구독 전 최신 게시글 10건을 바로 확인하는 **미리보기 드로어**, **XML 원본 열기** 액션을 제공합니다.
+- **읽기 쉬운 채널 정보 카드**: 사이트 유형별 테마 배지, 게시판 총 개수 및 `+N개 더보기` 접기/펼치기, 한국어 요약 수집 주기(`매 10분마다` 등)·보관 기간(`0` → `무제한`), 하단 Swagger UI 바로가기 및 접근성(`:focus-visible`, `prefers-reduced-motion`)을 지원합니다.
 
 대시보드 화면 구성, 설정 필드 매핑 및 RSS API 출력 규칙 상세는 [docs/dashboard-and-api.md](docs/dashboard-and-api.md)를 참고하세요.
 

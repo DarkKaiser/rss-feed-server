@@ -75,7 +75,7 @@ rss-feed-server/
 │   │   │   ├── httputil/        # 전역 에러 핸들러(ErrorHandler) 및 HTTP 에러·응답 유틸리티
 │   │   │   ├── middleware/      # 로깅(민감정보 마스킹), Echo 로거 어댑터, 패닉 복구, IP Rate Limit
 │   │   │   ├── model/response/  # 표준 JSON 응답 모델(ErrorResponse, SuccessResponse)
-│   │   │   └── views/templates/ # //go:embed 임베디드 대시보드 템플릿(rss_summary.tmpl)
+│   │   │   └── views/           # //go:embed 템플릿 렌더러(renderer.go), 헬퍼(funcs.go) 및 대시보드(templates/rss_summary.tmpl)
 │   │   └── crawl/               # 백그라운드 크롤링 서비스 (service.go)
 │   │       ├── fetcher/         # HTTP 클라이언트, Transport 캐시 및 7단계 책임 연쇄 미들웨어
 │   │       ├── scraper/         # HTML(goquery) / JSON 파싱, EUC-KR/UTF-8 인코딩 자동 변환
@@ -165,7 +165,7 @@ API 서버([internal/service/api/http_server.go](../internal/service/api/http_se
 
 - **HTTP 서버 타임아웃**: `ReadTimeout` 30s, `ReadHeaderTimeout` 10s(Slowloris 방어), `WriteTimeout` 65s, `IdleTimeout` 120s.
 - **표준 에러 처리 (`httputil.ErrorHandler`)**: 모든 HTTP 오류를 `{"result_code": <status>, "message": "<내용>"}` JSON 형식으로 통일하며(`HEAD` 요청은 본문 생략), 4xx는 `Warn`, 5xx는 `Error` 레벨로 분리 로깅합니다.
-- **웹 대시보드 (`GET /`)**: `//go:embed views`로 바이너리에 임베드된 [rss_summary.tmpl](../internal/service/api/views/templates/rss_summary.tmpl)을 `html/template`으로 렌더링하며, 요청의 `Scheme`/`Host` 기반 `baseURL`과 `feedConfig`를 바인딩해 전체 피드 현황 및 원클릭 구독 링크를 제공합니다. 상세 UI 구성은 [docs/dashboard-and-api.md](dashboard-and-api.md)를 참고하세요.
+- **웹 대시보드 (`GET /`)**: [internal/service/api/views](../internal/service/api/views) 패키지가 `//go:embed templates`로 [rss_summary.tmpl](../internal/service/api/views/templates/rss_summary.tmpl)을 임베드하고 `views.NewRenderer()`로 `echo.Renderer`와 템플릿 헬퍼(`funcs.go`)를 일원화해 제공합니다. 요청의 `Scheme`/`Host` 기반 `baseURL`과 `feedConfig`를 바인딩해 전체 피드 현황, 검색·필터, OPML 내보내기, 원클릭 복사 및 미리보기 드로어를 제공합니다. 상세 UI 구성은 [docs/dashboard-and-api.md](dashboard-and-api.md)를 참고하세요.
 - **RSS 2.0 XML 서빙 (`GET /:id`)**:
   - 대소문자 구분 없이 `.xml` 접미사를 제거한 ID로 `O(1)` 캐시 맵 조회 → DB 최신 게시글 조회 → `gorilla/feeds`로 RSS 2.0 XML 생성(`Content-Type: application/rss+xml; charset=UTF-8`, `Cache-Control: public, max-age=60`).
   - 게시글 제목을 `[게시판명] 게시글 제목`으로 포맷하고, 게시글이 없을 때는 `LastBuildDate`를 핸들러 초기화 시각(`startedAt`)으로 고정해 RSS 리더의 거짓 갱신 감지를 방지합니다.
