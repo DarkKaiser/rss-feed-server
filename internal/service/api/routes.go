@@ -1,6 +1,7 @@
 package api
 
 import (
+	_ "github.com/darkkaiser/rss-feed-server/docs"
 	"github.com/darkkaiser/rss-feed-server/internal/service/api/handler/rss"
 	"github.com/labstack/echo/v4"
 	echoSwagger "github.com/swaggo/echo-swagger"
