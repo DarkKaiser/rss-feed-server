@@ -185,17 +185,36 @@ func New(cfg *config.RSSFeedConfig, feedRepo feed.Repository, notifyClient *noti
 // @Failure 500 {object} response.ErrorResponse "서버 내부 오류 (템플릿 렌더링 실패 등)"
 // @Router / [get]
 func (h *Handler) ViewSummary(c echo.Context) error {
-	applog.WithComponentAndFields(component, applog.Fields{
+	logger := applog.WithComponentAndFields(component, applog.Fields{
 		"request_id": c.Response().Header().Get(echo.HeaderXRequestID),
 		"endpoint":   "/",
 		"method":     c.Request().Method,
 		"remote_ip":  c.RealIP(),
 		"user_agent": c.Request().UserAgent(),
-	}).Debug("RSS 피드 목록 요약 페이지 조회")
+	})
+	logger.Debug("RSS 피드 목록 요약 페이지 조회")
+
+	latestDates := make(map[string]time.Time, len(h.cfg.Providers))
+	ctx := c.Request().Context()
+	for _, p := range h.cfg.Providers {
+		if p == nil || p.ID == "" {
+			continue
+		}
+		_, latestAt, err := h.feedRepo.GetCrawlingCursor(ctx, p.ID, "")
+		if err != nil {
+			// 개별 채널의 활성도 조회 실패로 대시보드 전체 렌더링이 중단되지 않도록 경고만 남깁니다.
+			logger.Warnf("채널 최신 글 시각 조회 실패 (p_id:%s, error:%v)", p.ID, err)
+			continue
+		}
+		if !latestAt.IsZero() {
+			latestDates[p.ID] = latestAt
+		}
+	}
 
 	return c.Render(http.StatusOK, "rss_summary.tmpl", map[string]any{
-		"baseURL":    fmt.Sprintf("%s://%s", c.Scheme(), c.Request().Host),
-		"feedConfig": h.cfg,
+		"baseURL":     fmt.Sprintf("%s://%s", c.Scheme(), c.Request().Host),
+		"feedConfig":  h.cfg,
+		"latestDates": latestDates,
 	})
 }
 

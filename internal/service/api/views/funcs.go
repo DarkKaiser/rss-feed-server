@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/darkkaiser/rss-feed-server/internal/config"
 )
@@ -19,8 +20,12 @@ func templateFuncs() template.FuncMap {
 		"formatArchiveDays":  formatArchiveDays,
 		"siteLabel":          siteLabel,
 		"siteTheme":          siteTheme,
+		"displayChannelName": displayChannelName,
 		"uniqueSiteTypes":    uniqueSiteTypes,
+		"siteCount":          siteCount,
 		"providerSearchText": providerSearchText,
+		"latestDateISO":      latestDateISO,
+		"latestDateDisplay":  latestDateDisplay,
 		"boardPreviewLimit":  func() int { return dashboardBoardPreviewLimit },
 		"sub":                func(a, b int) int { return a - b },
 	}
@@ -184,6 +189,25 @@ func siteTheme(site string) string {
 	}
 }
 
+// displayChannelName 카드 제목에 표시할 채널명에서 사이트 유형과 중복되는 접두사(예: "네이버카페 > ")를 정리해 반환합니다.
+func displayChannelName(name, site string) string {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return ""
+	}
+	if config.ProviderSite(site) == config.ProviderSiteNaverCafe {
+		for _, prefix := range []string{"네이버카페 >", "네이버 카페 >", "네이버카페>", "네이버 카페>"} {
+			if strings.HasPrefix(trimmed, prefix) {
+				cleaned := strings.TrimSpace(strings.TrimPrefix(trimmed, prefix))
+				if cleaned != "" {
+					return cleaned
+				}
+			}
+		}
+	}
+	return trimmed
+}
+
 // uniqueSiteTypes 설정에 등록된 공급자들의 사이트 유형 목록을 등장 순서대로 중복 제거해 반환합니다.
 func uniqueSiteTypes(providers []*config.ProviderConfig) []string {
 	seen := make(map[string]struct{}, len(providers))
@@ -199,6 +223,37 @@ func uniqueSiteTypes(providers []*config.ProviderConfig) []string {
 		result = append(result, p.Site)
 	}
 	return result
+}
+
+// siteCount 설정된 공급자 목록 중 지정한 사이트 유형에 속한 채널 수를 반환합니다.
+func siteCount(providers []*config.ProviderConfig, site string) int {
+	count := 0
+	for _, p := range providers {
+		if p != nil && p.Site == site {
+			count++
+		}
+	}
+	return count
+}
+
+// latestDateISO 공급자별 최신 글 시각 맵에서 해당 ID의 시각을 RFC3339 문자열로 반환합니다.
+// 맵이 nil이거나 유효한 시각이 없으면 빈 문자열을 반환합니다.
+func latestDateISO(latestDates map[string]time.Time, providerID string) string {
+	t, ok := latestDates[providerID]
+	if !ok || t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
+}
+
+// latestDateDisplay 공급자별 최신 글 시각 맵에서 해당 ID의 시각을 대시보드 기본 표시 문자열로 반환합니다.
+// 유효한 시각이 없으면 "수집 대기"를 반환합니다.
+func latestDateDisplay(latestDates map[string]time.Time, providerID string) string {
+	t, ok := latestDates[providerID]
+	if !ok || t.IsZero() {
+		return "수집 대기"
+	}
+	return t.Local().Format("2006.01.02 15:04")
 }
 
 // providerSearchText 클라이언트 실시간 검색 필터링을 위해 공급자 메타데이터와 하위 게시판·카테고리를 결합한 소문자 문자열을 생성합니다.

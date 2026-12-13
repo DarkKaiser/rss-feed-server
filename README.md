@@ -29,7 +29,7 @@
   - 본문 이미지 `src` URL 스킴 새니타이징(`SanitizeImageURL`) 및 `golang.org/x/net/html` 토크나이저 기반 `<img>` 인라인 `style` 속성 제거로 잠재적 XSS와 일부 RSS 리더 앱(Plenary 등)의 파싱 무한로딩 차단.
   - 개별 크롤러 패닉 격리(단일 로깅 및 안전한 메시지 추출), 사이클별 10분 타임아웃, `SIGINT`/`SIGTERM` 수신 시 최대 30초 Graceful Shutdown 지원.
 - **RSS 피드 대시보드 및 표준 RSS 2.0 서빙**
-  - `GET /`에서 전체 구독 채널 현황·게시판 배지·수집 주기·보관 기간·원클릭 구독 버튼을 제공하는 **반응형 다크 글래스모피즘 웹 대시보드**(`//go:embed` 내장) 제공.
+  - `GET /`에서 전체 구독 채널 현황·최신 글 시각·원클릭 복사·실시간 미리보기·OPML 내보내기·다크/라이트 테마 전환을 지원하는 **반응형 웹 대시보드**(`//go:embed` 내장) 제공.
   - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(`[게시판명] 제목` 포맷, 순수 텍스트 `<br/>` 자동 보정, `<img>` 인라인 `style` 일괄 제거).
   - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
 - **오류 관측 및 외부 알림 연동 (`notify-server`)**
@@ -39,9 +39,10 @@
 
 브라우저에서 서버 루트 경로([https://rss.darkkaiser.com/](https://rss.darkkaiser.com/))에 접속하면 별도의 프론트엔드 빌드나 외부 아이콘 CDN 없이 바이너리에 임베드된([rss_summary.tmpl](internal/service/api/views/templates/rss_summary.tmpl)) **RSS 피드 대시보드**를 바로 확인할 수 있습니다.
 
-- **통합 검색·필터 및 OPML 내보내기**: 채널명·게시판명·카테고리 실시간 검색(단축키 `/`), 사이트 유형 필터 칩, RSS 리더 일괄 구독용 **OPML 2.0 내보내기**를 지원합니다.
-- **원클릭 구독 & 최근 글 미리보기**: 카드마다 **RSS 주소 복사**(토스트 피드백), 구독 전 최신 게시글 10건을 바로 확인하는 **미리보기 드로어**, **XML 원본 열기** 액션을 제공합니다.
-- **읽기 쉬운 채널 정보 카드**: 사이트 유형별 테마 배지, 게시판 총 개수 및 `+N개 더보기` 접기/펼치기, 한국어 요약 수집 주기(`매 10분마다` 등)·보관 기간(`0` → `무제한`), 하단 Swagger UI 바로가기 및 접근성(`:focus-visible`, `prefers-reduced-motion`)을 지원합니다.
+- **통합 검색·필터·정렬 및 URL 동기화**: 채널명·게시판명·카테고리 실시간 검색(단축키 `/`), 검색어 연동 사이트 유형 필터 칩, 정렬(`기본순`·`최근 글 순`·`이름순`·`게시판 많은순`)을 제공하며 상태가 URL 쿼리(`?site=&q=&sort=`)에 자동 동기화됩니다.
+- **원클릭 구독 & 다중 선택 일괄 내보내기**: 카드마다 **RSS 주소 복사**(토스트 피드백)와 **XML 원본 열기**를 제공하며, 원하는 채널만 다중 선택해 **OPML 2.0 일괄 내보내기**(`rss-feeds.opml` / `rss-feeds-selected.opml`) 또는 **주소 일괄 복사**를 수행할 수 있습니다.
+- **고도화된 최신 글 미리보기 드로어**: 구독 전 피드의 최신 게시글을 초기 15건(+ 증분 더 보기) 단위로 바로 확인하며, 드로어 내 **키워드 검색·게시판 필터 칩·본문 2줄 요약·새로고침·Feedly/Inoreader 바로 구독 링크**를 제공합니다.
+- **읽기 쉬운 채널 정보 카드 & 테마/접근성**: 사이트 유형별 테마 컬러, 네이버 카페 중복 접두사 자동 정리, 게시판 목록(`+N개 더보기` 및 배지 클릭 시 해당 게시판 미리보기 바로 열기), 한국어 요약 수집 주기·보관 기간·**최근 글 수집 시각**, `구독 방법` 가이드 모달, 시스템 연동 **다크/라이트 테마 전환** 및 키보드 포커스 트랩(`inert`)을 지원합니다.
 
 대시보드 화면 구성, 설정 필드 매핑 및 RSS API 출력 규칙 상세는 [docs/dashboard-and-api.md](docs/dashboard-and-api.md)를 참고하세요.
 
@@ -165,7 +166,7 @@ docker run -d --name rss-feed-server \
   -v /usr/local/docker/rss-feed-server:/usr/local/app \
   -v /usr/local/docker/nginx-proxy-manager/letsencrypt:/etc/letsencrypt:ro \
   -p 3443:3443 \
-  --add-host=api.darkkaiser.com:192.168.219.110 \
+  --add-host=api.darkkaiser.com:<INTERNAL_API_IP> \
   --restart="always" \
   darkkaiser/rss-feed-server:latest
 ```

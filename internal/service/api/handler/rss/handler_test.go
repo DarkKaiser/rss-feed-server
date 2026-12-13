@@ -45,9 +45,14 @@ func (m *MockFeedRepo) UpsertLatestCrawledArticleID(ctx context.Context, provide
 	return args.Error(0)
 }
 
-type dummyTemplateRenderer struct{}
+type dummyTemplateRenderer struct {
+	lastData map[string]any
+}
 
 func (t *dummyTemplateRenderer) Render(w io.Writer, name string, data interface{}, c echo.Context) error {
+	if m, ok := data.(map[string]any); ok {
+		t.lastData = m
+	}
 	_, err := w.Write([]byte("rendered"))
 	return err
 }
@@ -228,19 +233,55 @@ func TestNew(t *testing.T) {
 }
 
 func TestHandler_ViewSummary(t *testing.T) {
-	e := echo.New()
-	e.Renderer = &dummyTemplateRenderer{}
+	t.Run("빈 공급자 목록 렌더링", func(t *testing.T) {
+		e := echo.New()
+		e.Renderer = &dummyTemplateRenderer{}
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rec := httptest.NewRecorder()
-	c := e.NewContext(req, rec)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
 
-	h := New(&config.RSSFeedConfig{}, new(MockFeedRepo), nil)
-	err := h.ViewSummary(c)
+		h := New(&config.RSSFeedConfig{}, new(MockFeedRepo), nil)
+		err := h.ViewSummary(c)
 
-	assert.NoError(t, err)
-	assert.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), "rendered")
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), "rendered")
+	})
+
+	t.Run("공급자별 최신 글 시각을 조회하고 개별 실패 시에도 렌더링을 유지한다", func(t *testing.T) {
+		e := echo.New()
+		renderer := &dummyTemplateRenderer{}
+		e.Renderer = renderer
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+
+		cfg := &config.RSSFeedConfig{
+			Providers: []*config.ProviderConfig{
+				{ID: "p1", Config: &config.ProviderDetailConfig{Name: "P1"}},
+				{ID: "p2", Config: &config.ProviderDetailConfig{Name: "P2"}},
+			},
+		}
+
+		latestTime := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+		mockRepo := new(MockFeedRepo)
+		mockRepo.On("GetCrawlingCursor", mock.Anything, "p1", "").Return("10", latestTime, nil)
+		mockRepo.On("GetCrawlingCursor", mock.Anything, "p2", "").Return("", time.Time{}, errors.New("db error"))
+
+		h := New(cfg, mockRepo, nil)
+		err := h.ViewSummary(c)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		latestDates, ok := renderer.lastData["latestDates"].(map[string]time.Time)
+		assert.True(t, ok)
+		assert.Equal(t, latestTime, latestDates["p1"])
+		_, hasP2 := latestDates["p2"]
+		assert.False(t, hasP2)
+		mockRepo.AssertExpectations(t)
+	})
 }
 
 func TestHandler_GetFeed(t *testing.T) {

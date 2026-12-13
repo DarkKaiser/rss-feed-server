@@ -95,7 +95,7 @@ docker run -d --name rss-feed-server \
   -v /usr/local/docker/rss-feed-server:/usr/local/app \
   -v /usr/local/docker/nginx-proxy-manager/letsencrypt:/etc/letsencrypt:ro \
   -p 3443:3443 \
-  --add-host=api.darkkaiser.com:192.168.219.110 \
+  --add-host=api.darkkaiser.com:<INTERNAL_API_IP> \
   --restart="always" \
   darkkaiser/rss-feed-server:latest
 ```

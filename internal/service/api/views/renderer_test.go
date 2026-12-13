@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/darkkaiser/rss-feed-server/internal/config"
 	"github.com/stretchr/testify/assert"
@@ -16,8 +17,12 @@ func TestRenderer_Render(t *testing.T) {
 
 	t.Run("공급자 목록이 포함된 대시보드가 모든 UI 요소와 함께 정상 렌더링된다", func(t *testing.T) {
 		var buf bytes.Buffer
+		latestTime := time.Date(2026, 12, 13, 8, 30, 0, 0, time.FixedZone("KST", 9*3600))
 		data := map[string]any{
 			"baseURL": "https://rss.darkkaiser.com",
+			"latestDates": map[string]time.Time{
+				"ludypang": latestTime,
+			},
 			"feedConfig": &config.RSSFeedConfig{
 				MaxItemCount: 150,
 				Providers: []*config.ProviderConfig{
@@ -74,8 +79,19 @@ func TestRenderer_Render(t *testing.T) {
 		assert.Contains(t, html, "등록된 게시판이 없습니다.")
 		assert.Contains(t, html, `data-copy-url="https://rss.darkkaiser.com/ludypang.xml"`)
 		assert.Contains(t, html, "OPML 내보내기")
+		assert.Contains(t, html, `id="opml-count"`)
+		assert.Contains(t, html, `id="selection-bar"`)
+		assert.Contains(t, html, `id="preview-refresh-btn"`)
+		assert.Contains(t, html, `id="preview-search"`)
+		assert.Contains(t, html, `id="feed-sort"`)
+		assert.Contains(t, html, `id="toolbar-select-all-btn"`)
+		assert.Contains(t, html, `id="guide-modal"`)
+		assert.Contains(t, html, `id="preview-feedly-link"`)
+		assert.Contains(t, html, `data-latest-date="2026-12-13T08:30:00&#43;09:00"`)
+		assert.Contains(t, html, "수집 대기")
 		assert.Contains(t, html, "API 문서 (Swagger UI)")
 		assert.Contains(t, html, `rel="noopener noreferrer"`)
+		assert.NotContains(t, html, "ZgotmplZ", "html/template 보안 치환(ZgotmplZ)이 발생하지 않아야 한다")
 		assert.NotContains(t, html, "unpkg.com/lucide", "외부 아이콘 CDN에 의존하지 않아야 한다")
 	})
 
@@ -210,4 +226,42 @@ func TestProviderSearchText(t *testing.T) {
 	assert.Contains(t, searchText, "공지사항")
 	assert.Contains(t, searchText, "시험/채용공고")
 	assert.Contains(t, searchText, "열린시정")
+}
+
+func TestSiteCount(t *testing.T) {
+	providers := []*config.ProviderConfig{
+		nil,
+		{ID: "a", Site: string(config.ProviderSiteNaverCafe)},
+		{ID: "b", Site: string(config.ProviderSiteNaverCafe)},
+		{ID: "c", Site: string(config.ProviderSiteYeosuCityHall)},
+	}
+
+	assert.Equal(t, 2, siteCount(providers, string(config.ProviderSiteNaverCafe)))
+	assert.Equal(t, 1, siteCount(providers, string(config.ProviderSiteYeosuCityHall)))
+	assert.Equal(t, 0, siteCount(providers, string(config.ProviderSiteSsangbongElementarySchool)))
+}
+
+func TestLatestDateHelpers(t *testing.T) {
+	assert.Equal(t, "", latestDateISO(nil, "ludypang"))
+	assert.Equal(t, "수집 대기", latestDateDisplay(nil, "ludypang"))
+
+	ts := time.Date(2026, 12, 13, 8, 30, 0, 0, time.FixedZone("KST", 9*3600))
+	dates := map[string]time.Time{
+		"ludypang": ts,
+		"empty":    {},
+	}
+
+	assert.Equal(t, "2026-12-13T08:30:00+09:00", latestDateISO(dates, "ludypang"))
+	assert.Equal(t, ts.Local().Format("2006.01.02 15:04"), latestDateDisplay(dates, "ludypang"))
+	assert.Equal(t, "", latestDateISO(dates, "empty"))
+	assert.Equal(t, "수집 대기", latestDateDisplay(dates, "empty"))
+	assert.Equal(t, "수집 대기", latestDateDisplay(dates, "unknown"))
+}
+
+func TestDisplayChannelName(t *testing.T) {
+	assert.Equal(t, "여순광 부동산", displayChannelName("네이버카페 > 여순광 부동산", string(config.ProviderSiteNaverCafe)))
+	assert.Equal(t, "여수맘들 모여라", displayChannelName("네이버 카페 > 여수맘들 모여라", string(config.ProviderSiteNaverCafe)))
+	assert.Equal(t, "네이버카페 >", displayChannelName("네이버카페 >", string(config.ProviderSiteNaverCafe)))
+	assert.Equal(t, "여수시청", displayChannelName("여수시청", string(config.ProviderSiteYeosuCityHall)))
+	assert.Equal(t, "", displayChannelName("   ", string(config.ProviderSiteNaverCafe)))
 }
