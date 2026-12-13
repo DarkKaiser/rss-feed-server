@@ -1,452 +1,3431 @@
 {{ define "rss_summary.tmpl" }}
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RSS 피드 대시보드</title>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Pretendard 한글 웹폰트 (미로드 시 시스템 폰트 자연 폴백) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <script>
+        // 초기 페인트 전 저장된 테마 또는 시스템 기본 테마 적용 (깜빡임 방지)
+        (() => {
+            try {
+                const saved = localStorage.getItem('rss-dashboard-theme');
+                if (saved === 'light' || saved === 'dark') {
+                    document.documentElement.dataset.theme = saved;
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch {}
+        })();
+    </script>
     <style>
         :root {
-            --bg-color: #0f172a;
-            --card-bg: rgba(30, 41, 59, 0.45);
-            --border-color: rgba(255, 255, 255, 0.08);
-            --accent-color: #38bdf8;
-            --accent-hover: #0ea5e9;
-            --accent-glow: rgba(56, 189, 248, 0.4);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --badge-bg: rgba(56, 189, 248, 0.15);
-            --badge-text: #7dd3fc;
-            --glass-blur: blur(16px);
+            color-scheme: dark;
+            --bg-page: #09090b;
+            --bg-radial: rgba(255, 255, 255, 0.035);
+            --bg-surface: #111114;
+            --bg-surface-hover: #151519;
+            --bg-subtle: #18181b;
+            --bg-subtle-hover: #222227;
+            --bg-drawer: #0e0e11;
+
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-default: rgba(255, 255, 255, 0.12);
+            --border-strong: rgba(255, 255, 255, 0.22);
+
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+
+            --btn-primary-bg: #fafafa;
+            --btn-primary-text: #09090b;
+            --btn-primary-hover: #e4e4e7;
+
+            --accent: #3b82f6;
+            --accent-soft: rgba(59, 130, 246, 0.14);
+            --accent-border: rgba(59, 130, 246, 0.42);
+            --accent-text: #93c5fd;
+
+            --success: #10b981;
+            --success-text: #ffffff;
+            --danger: #ef4444;
+
+            --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+            --shadow-card-hover: 0 10px 28px rgba(0, 0, 0, 0.42);
+            --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.55);
+            --focus-ring: 0 0 0 2px var(--bg-page), 0 0 0 4px #60a5fa;
+
+            --theme-naver: #22c55e;
+            --theme-naver-soft: rgba(34, 197, 94, 0.12);
+            --theme-yeosu: #3b82f6;
+            --theme-yeosu-soft: rgba(59, 130, 246, 0.12);
+            --theme-school: #f59e0b;
+            --theme-school-soft: rgba(245, 158, 11, 0.12);
+            --theme-default: #a1a1aa;
+            --theme-default-soft: rgba(161, 161, 170, 0.12);
+        }
+
+        html[data-theme="light"] {
+            color-scheme: light;
+            --bg-page: #f8f9fa;
+            --bg-radial: rgba(15, 23, 42, 0.025);
+            --bg-surface: #ffffff;
+            --bg-surface-hover: #ffffff;
+            --bg-subtle: #f4f4f5;
+            --bg-subtle-hover: #e4e4e7;
+            --bg-drawer: #ffffff;
+
+            --border-subtle: #e4e4e7;
+            --border-default: #d4d4d8;
+            --border-strong: #a1a1aa;
+
+            --text-primary: #09090b;
+            --text-secondary: #52525b;
+            --text-muted: #71717a;
+
+            --btn-primary-bg: #18181b;
+            --btn-primary-text: #fafafa;
+            --btn-primary-hover: #27272a;
+
+            --accent: #2563eb;
+            --accent-soft: rgba(37, 99, 235, 0.09);
+            --accent-border: rgba(37, 99, 235, 0.35);
+            --accent-text: #1d4ed8;
+
+            --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04), 0 1px 3px rgba(9, 9, 11, 0.03);
+            --shadow-card-hover: 0 10px 24px rgba(9, 9, 11, 0.08), 0 2px 6px rgba(9, 9, 11, 0.04);
+            --shadow-toast: 0 12px 28px rgba(9, 9, 11, 0.16);
+            --focus-ring: 0 0 0 2px var(--bg-page), 0 0 0 4px #2563eb;
+
+            --theme-naver: #16a34a;
+            --theme-naver-soft: rgba(22, 163, 74, 0.1);
+            --theme-yeosu: #2563eb;
+            --theme-yeosu-soft: rgba(37, 99, 235, 0.1);
+            --theme-school: #d97706;
+            --theme-school-soft: rgba(217, 119, 6, 0.1);
+            --theme-default: #52525b;
+            --theme-default-soft: rgba(82, 82, 91, 0.1);
         }
 
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
         body {
-            background-color: var(--bg-color);
+            background-color: var(--bg-page);
+            background-image: radial-gradient(ellipse 80% 40% at 50% -10%, var(--bg-radial), transparent);
+            background-repeat: no-repeat;
             color: var(--text-primary);
             min-height: 100vh;
-            padding: 4rem 2rem;
-            line-height: 1.6;
-            position: relative;
+            padding: 2.5rem 1.75rem 2.5rem;
+            line-height: 1.55;
             overflow-x: hidden;
+            transition: background-color 0.2s ease, color 0.2s ease, padding-bottom 0.2s ease;
         }
 
-        /* Animated Background Gradients */
-        body::before, body::after {
-            content: '';
-            position: fixed;
-            width: 800px;
-            height: 800px;
-            border-radius: 50%;
-            filter: blur(140px);
-            opacity: 0.15;
-            z-index: -1;
-            animation: float 25s infinite ease-in-out alternate;
+        body.has-selection {
+            padding-bottom: 6.25rem;
         }
 
-        body::before {
-            background: linear-gradient(135deg, #38bdf8, #818cf8);
-            top: -200px;
-            left: -200px;
-            animation-delay: -5s;
-        }
-
-        body::after {
-            background: linear-gradient(135deg, #818cf8, #c084fc);
-            bottom: -200px;
-            right: -200px;
-        }
-
-        @keyframes float {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(100px, 50px) scale(1.1); }
-        }
-
-        .container {
-            max-width: 1280px;
-            margin: 0 auto;
-        }
-
-        header {
-            margin-bottom: 4rem;
-            text-align: center;
-            opacity: 0;
-            animation: fadeInDown 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-        }
-
-        h1 {
-            font-size: 3.25rem;
-            font-weight: 800;
-            margin-bottom: 1.25rem;
-            letter-spacing: -0.03em;
-            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-shadow: 0 4px 20px rgba(0,0,0,0.1);
-        }
-
-        .subtitle {
-            color: var(--accent-color);
-            font-size: 1.05rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.6rem;
-            font-weight: 500;
-            background: var(--badge-bg);
-            padding: 0.6rem 1.5rem;
-            border-radius: 2rem;
-            width: max-content;
-            margin: 0 auto;
-            border: 1px solid rgba(56, 189, 248, 0.2);
-            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.1);
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-            gap: 2rem;
-        }
-
-        .card {
-            background: var(--card-bg);
-            backdrop-filter: var(--glass-blur);
-            -webkit-backdrop-filter: var(--glass-blur);
-            border: 1px solid var(--border-color);
-            border-radius: 1.5rem;
-            padding: 2.25rem;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            display: flex;
-            flex-direction: column;
-            gap: 1.75rem;
-            opacity: 0;
-            transform: translateY(30px);
-            animation: fadeInUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-        }
-
-        .card::before {
-            content: '';
+        .svg-sprite {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 100%);
+            width: 0;
+            height: 0;
+            overflow: hidden;
             pointer-events: none;
         }
 
-        .card:hover {
-            transform: translateY(-8px) scale(1.02);
-            border-color: rgba(56, 189, 248, 0.4);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 24px rgba(56, 189, 248, 0.15);
-            background: rgba(30, 41, 59, 0.65);
+        .icon {
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            flex-shrink: 0;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.85;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
-        .card-header {
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+            outline: none;
+            box-shadow: var(--focus-ring);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* 상단 헤더 (좌측 타이틀 + 우측 유틸리티) */
+        header {
             display: flex;
+            align-items: flex-end;
             justify-content: space-between;
-            align-items: flex-start;
-            position: relative;
-            z-index: 1;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+            padding-bottom: 1.75rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-subtle);
         }
 
-        .site-info {
+        .header-brand {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .header-title-row {
             display: flex;
             align-items: center;
+            gap: 0.65rem;
+        }
+
+        .brand-mark {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 1.65rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            max-width: 100%;
+        }
+
+        .subtitle strong {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .subtitle-sep {
+            color: var(--text-muted);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .ghost-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            height: 36px;
+            padding: 0 0.85rem;
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 9px;
+            font-size: 0.825rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .ghost-btn:hover:not(:disabled) {
+            background: var(--bg-subtle);
+            border-color: var(--border-default);
+        }
+
+        .ghost-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .ghost-btn.icon-btn {
+            width: 36px;
+            padding: 0;
+        }
+
+        .theme-icon-sun { display: none; }
+        .theme-icon-moon { display: inline-block; }
+        html[data-theme="light"] .theme-icon-sun { display: inline-block; }
+        html[data-theme="light"] .theme-icon-moon { display: none; }
+
+        /* 검색 및 필터 툴바 (슬림 인라인 구조) */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1 1 280px;
+            max-width: 420px;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.85rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            height: 38px;
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0 2.3rem 0 2.35rem;
+            font-size: 0.875rem;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        /* 브라우저 기본 검색 취소(×) 버튼 숨김 (커스텀 #search-clear 와 중복 방지) */
+        .search-input::-webkit-search-cancel-button,
+        .search-input::-webkit-search-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-input:hover {
+            border-color: var(--border-default);
+        }
+
+        .search-input:focus {
+            border-color: var(--border-strong);
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 0.45rem;
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .search-clear.visible {
+            display: inline-flex;
+        }
+
+        .search-clear:hover {
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+        }
+
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-chips {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            padding: 0.2rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            padding: 0.32rem 0.72rem;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .chip-count {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .filter-chip:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-chip.active {
+            background: var(--bg-subtle-hover);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .filter-chip.active .chip-count {
+            color: var(--text-secondary);
+        }
+
+        .filter-chip.chip-empty {
+            opacity: 0.45;
+        }
+
+        .toolbar-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .toolbar-select {
+            height: 32px;
+            padding: 0 0.6rem;
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .toolbar-select option {
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+        }
+
+        .toolbar-select:hover {
+            border-color: var(--border-default);
+        }
+
+        .toolbar-inline-btn {
+            height: 32px;
+            padding: 0 0.65rem;
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .toolbar-inline-btn:hover:not(:disabled) {
+            background: var(--bg-subtle);
+            border-color: var(--border-default);
+            color: var(--text-primary);
+        }
+
+        .toolbar-inline-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .toolbar-inline-btn[hidden] {
+            display: none;
+        }
+
+        .result-count {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        /* 피드 그리드 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
             gap: 1.25rem;
+            align-items: stretch;
+        }
+
+        .card {
+            --card-tint: var(--theme-default);
+            --card-tint-soft: var(--theme-default-soft);
+
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.15rem;
+            box-shadow: var(--shadow-card);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .card[hidden] {
+            display: none;
+        }
+
+        .card[data-theme="naver"] {
+            --card-tint: var(--theme-naver);
+            --card-tint-soft: var(--theme-naver-soft);
+        }
+
+        .card[data-theme="yeosu"] {
+            --card-tint: var(--theme-yeosu);
+            --card-tint-soft: var(--theme-yeosu-soft);
+        }
+
+        .card[data-theme="school"] {
+            --card-tint: var(--theme-school);
+            --card-tint-soft: var(--theme-school-soft);
+        }
+
+        .card:hover {
+            border-color: var(--border-default);
+            background: var(--bg-surface-hover);
+            box-shadow: var(--shadow-card-hover);
+            transform: translateY(-2px);
+        }
+
+        .card.selected {
+            border-color: var(--accent-border);
+            box-shadow: 0 0 0 1px var(--accent-border), var(--shadow-card);
+        }
+
+        /* 카드 헤더 */
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+        }
+
+        .card-select-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 7px;
+            border: 1px solid var(--border-default);
+            background: var(--bg-subtle);
+            color: transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            margin-top: 0.1rem;
+            font-size: 0.82rem;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .card-select-btn:hover {
+            border-color: var(--border-strong);
+            color: var(--text-muted);
+        }
+
+        .card.selected .card-select-btn {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
         }
 
         .site-icon {
-            width: 52px;
-            height: 52px;
-            background: linear-gradient(135deg, var(--accent-color), #818cf8);
-            border-radius: 1.125rem;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: var(--card-tint-soft);
+            color: var(--card-tint);
+            border: 1px solid color-mix(in srgb, var(--card-tint) 20%, transparent);
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #fff;
-            box-shadow: 0 8px 16px rgba(56, 189, 248, 0.3);
+            font-size: 1.15rem;
             flex-shrink: 0;
+        }
+
+        .site-titles {
+            min-width: 0;
+            flex: 1;
         }
 
         .site-name-link {
             text-decoration: none;
             color: var(--text-primary);
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            transition: color 0.2s ease;
+            gap: 0.35rem;
+            border-radius: 4px;
+            max-width: 100%;
+            transition: color 0.15s ease;
         }
 
         .site-name-link:hover {
-            color: var(--accent-color);
+            color: var(--card-tint);
         }
 
         .site-name {
-            font-size: 1.25rem;
+            font-size: 1.02rem;
             font-weight: 700;
             letter-spacing: -0.02em;
+            line-height: 1.35;
+            word-break: keep-all;
+        }
+
+        .external-icon {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            opacity: 0.85;
+        }
+
+        .site-meta-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 0.45rem;
+            margin-top: 0.3rem;
+            min-width: 0;
+        }
+
+        .site-type-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .site-type-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--card-tint);
+            flex-shrink: 0;
+        }
+
+        .meta-dot-sep {
+            color: var(--text-muted);
+            opacity: 0.5;
+            font-size: 0.75rem;
+            flex-shrink: 0;
         }
 
         .site-id {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-            margin-top: 0.35rem;
-            opacity: 0.8;
-            background: rgba(0,0,0,0.2);
-            padding: 0.2rem 0.5rem;
-            border-radius: 0.5rem;
-            display: inline-block;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: 'SFMono-Regular', ui-monospace, Consolas, Menlo, monospace;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
+        /* 카드 본문 */
         .card-body {
             flex-grow: 1;
             display: flex;
             flex-direction: column;
-            gap: 1.5rem;
-            position: relative;
-            z-index: 1;
+            gap: 1.05rem;
         }
 
         .description {
-            font-size: 0.95rem;
+            font-size: 0.865rem;
             color: var(--text-secondary);
-            line-height: 1.65;
+            line-height: 1.55;
             display: -webkit-box;
-            -webkit-line-clamp: 3;
-            line-clamp: 3;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
+        .description.is-truncated {
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .description.is-truncated:hover {
+            color: var(--text-primary);
+        }
+
+        .description.expanded {
+            display: block;
+            -webkit-line-clamp: unset;
+            line-clamp: unset;
+            overflow: visible;
+        }
+
+        /* 게시판 목록 (절제된 중립 칩) */
         .boards-section {
             display: flex;
             flex-direction: column;
-            gap: 0.75rem;
+            gap: 0.55rem;
+        }
+
+        .boards-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
 
         .boards-title {
-            font-size: 0.75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .boards-count {
+            font-size: 0.7rem;
+            font-weight: 600;
             color: var(--text-secondary);
-            opacity: 0.8;
+            background: var(--bg-subtle);
+            padding: 0.05rem 0.42rem;
+            border-radius: 9999px;
         }
 
         .boards-list {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.5rem;
+            gap: 0.35rem;
         }
 
         .badge {
-            background: var(--badge-bg);
-            color: var(--badge-text);
-            padding: 0.35rem 0.85rem;
-            border-radius: 2rem;
-            font-size: 0.8rem;
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            padding: 0.24rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 500;
+            font-family: inherit;
+            border: 1px solid var(--border-subtle);
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .badge:hover {
+            background: var(--bg-subtle-hover);
+            border-color: var(--border-default);
+            color: var(--text-primary);
+        }
+
+        .badge.badge-extra {
+            display: none;
+        }
+
+        .boards-section.expanded .badge.badge-extra,
+        .boards-section.search-expanded .badge.badge-extra {
+            display: inline-block;
+        }
+
+        .boards-section.search-expanded .boards-toggle {
+            display: none;
+        }
+
+        .badge.badge-match {
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
+            color: var(--accent-text);
             font-weight: 600;
-            border: 1px solid rgba(56, 189, 248, 0.15);
-            transition: all 0.2s ease;
         }
 
-        .card:hover .badge {
-            background: rgba(56, 189, 248, 0.25);
-            border-color: rgba(56, 189, 248, 0.35);
+        .boards-toggle {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px dashed var(--border-default);
+            padding: 0.22rem 0.58rem;
+            border-radius: 6px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
 
+        .boards-toggle:hover {
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border-style: solid;
+        }
+
+        .boards-empty {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* 메타 정보 (3컬럼 비대칭 스트립: 수집 주기 / 보관 기간 / 최근 글) */
         .meta-info {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.05fr);
+            gap: 0.65rem;
+            padding-top: 0.95rem;
+            border-top: 1px solid var(--border-subtle);
             margin-top: auto;
         }
 
         .meta-item {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 0.22rem;
+            min-width: 0;
         }
 
         .meta-label {
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            font-weight: 600;
+            font-size: 0.71rem;
+            color: var(--text-muted);
+            font-weight: 500;
         }
 
         .meta-value {
-            font-size: 0.9rem;
-            font-weight: 500;
+            font-size: 0.81rem;
+            font-weight: 600;
             color: var(--text-primary);
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.3rem;
+            min-width: 0;
         }
 
-        .meta-value i {
-            color: var(--accent-color);
+        .meta-value .icon {
+            color: var(--text-muted);
+            font-size: 0.92rem;
         }
 
-        .rss-link {
+        .meta-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 카드 하단 액션 바 (고대비 모노크롬 주 버튼 + 깔끔한 보조 버튼) */
+        .card-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .btn-copy {
+            flex: 1;
+            min-width: 0;
+            height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            background: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+            border: 1px solid transparent;
+            padding: 0 0.9rem;
+            border-radius: 9px;
+            font-weight: 600;
+            font-size: 0.84rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+        }
+
+        .btn-copy:hover {
+            background: var(--btn-primary-hover);
+        }
+
+        .btn-copy:active {
+            transform: scale(0.99);
+        }
+
+        .btn-copy.copied {
+            background: var(--success);
+            color: var(--success-text);
+        }
+
+        .btn-secondary {
+            height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.38rem;
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            text-decoration: none;
+            border: 1px solid var(--border-subtle);
+            padding: 0 0.8rem;
+            border-radius: 9px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-subtle-hover);
+            border-color: var(--border-default);
+        }
+
+        .btn-icon-only {
+            width: 38px;
+            padding: 0;
+            flex-shrink: 0;
+            color: var(--text-secondary);
+        }
+
+        .btn-icon-only:hover {
+            color: var(--text-primary);
+        }
+
+        /* Empty State */
+        .empty-state {
+            grid-column: 1 / -1;
+            background: var(--bg-surface);
+            border: 1px dashed var(--border-default);
+            border-radius: 16px;
+            padding: 3.25rem 1.5rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .empty-state[hidden] {
+            display: none;
+        }
+
+        .empty-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--bg-subtle);
+            color: var(--text-muted);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 0.6rem;
-            background: linear-gradient(to right, #38bdf8, #60a5fa);
-            color: #fff;
-            text-decoration: none;
-            padding: 1rem;
-            border-radius: 1.125rem;
+            font-size: 1.35rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .empty-title {
+            font-size: 1rem;
             font-weight: 600;
-            font-size: 0.95rem;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            z-index: 1;
-            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-primary);
         }
 
-        .rss-link::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
+        .empty-desc {
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+        }
+
+        .btn-reset {
+            margin-top: 0.4rem;
+            height: 34px;
+            padding: 0 0.95rem;
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--border-default);
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-reset:hover {
+            background: var(--bg-subtle-hover);
+        }
+
+        /* 푸터 */
+        footer {
+            margin-top: 3rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.38rem;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.15s ease;
+        }
+
+        .footer-link:hover {
+            color: var(--text-primary);
+        }
+
+        /* 미리보기 드로어 */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            z-index: 1000;
+            display: flex;
+            justify-content: flex-end;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .drawer-backdrop.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .drawer-panel {
+            width: min(100%, 480px);
             height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-            transition: all 0.5s ease;
+            background: var(--bg-drawer);
+            border-left: 1px solid var(--border-subtle);
+            box-shadow: -16px 0 40px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
 
-        .rss-link:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(56, 189, 248, 0.45);
+        .drawer-backdrop.open .drawer-panel {
+            transform: translateX(0);
         }
 
-        .rss-link:hover::after {
-            left: 100%;
+        .drawer-header {
+            padding: 1.25rem 1.35rem;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .drawer-title-wrap {
+            min-width: 0;
+        }
+
+        .drawer-eyebrow {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.2rem;
+        }
+
+        .drawer-title {
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.35;
+        }
+
+        .drawer-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: 'SFMono-Regular', ui-monospace, Consolas, Menlo, monospace;
+            margin-top: 0.25rem;
+            word-break: break-all;
+        }
+
+        .drawer-header-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-shrink: 0;
+        }
+
+        .drawer-icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .drawer-icon-btn:hover:not(:disabled) {
+            color: var(--text-primary);
+            background: var(--bg-subtle-hover);
+        }
+
+        .drawer-icon-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .drawer-icon-btn.loading .icon {
+            animation: spin 0.8s linear infinite;
+        }
+
+        .drawer-subbar {
+            padding: 0.7rem 1.35rem;
+            border-bottom: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .drawer-subbar[hidden] {
+            display: none;
+        }
+
+        .drawer-status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .preview-search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .preview-search-box .search-icon {
+            left: 0.72rem;
+            font-size: 0.85rem;
+        }
+
+        .preview-search-input {
+            width: 100%;
+            height: 34px;
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 2rem 0 2.05rem;
+            font-size: 0.82rem;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .preview-search-input::-webkit-search-cancel-button,
+        .preview-search-input::-webkit-search-decoration {
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .preview-search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .preview-search-input:focus {
+            border-color: var(--border-strong);
+            background: var(--bg-page);
+        }
+
+        .preview-board-filters {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            overflow-x: auto;
+            padding-bottom: 0.15rem;
+            scrollbar-width: none;
+        }
+
+        .preview-board-filters::-webkit-scrollbar {
+            display: none;
+        }
+
+        .preview-board-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            flex-shrink: 0;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            padding: 0.22rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.74rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .preview-board-chip:hover {
+            color: var(--text-primary);
+            border-color: var(--border-default);
+        }
+
+        .preview-board-chip.active {
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
+            color: var(--accent-text);
+            font-weight: 600;
+        }
+
+        .drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.1rem 1.35rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .drawer-footer {
+            padding: 0.9rem 1.35rem;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            background: var(--bg-drawer);
+        }
+
+        .drawer-footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+
+        .drawer-subscribe-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .drawer-subscribe-links {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .reader-pill-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.28rem;
+            padding: 0.22rem 0.6rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.75rem;
+            font-weight: 600;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .reader-pill-link:hover {
+            background: var(--bg-subtle-hover);
+            border-color: var(--border-default);
+            color: var(--text-primary);
+        }
+
+        /* RSS 구독 가이드 모달 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.58);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            z-index: 1050;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .modal-backdrop.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .modal-panel {
+            width: min(100%, 520px);
+            max-height: calc(100vh - 2rem);
+            background: var(--bg-drawer);
+            border: 1px solid var(--border-default);
+            border-radius: 16px;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateY(8px) scale(0.98);
+            transition: transform 0.2s ease;
+        }
+
+        .modal-backdrop.open .modal-panel {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-body {
+            padding: 1.2rem 1.35rem 1.35rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+
+        .guide-step {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .guide-step-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            background: var(--accent-soft);
+            color: var(--accent-text);
+            border: 1px solid var(--accent-border);
+            font-size: 0.76rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 0.1rem;
+        }
+
+        .guide-step-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .guide-step-desc {
+            font-size: 0.81rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .guide-readers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.55rem;
+        }
+
+        .preview-item {
+            display: block;
+            text-decoration: none;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 11px;
+            padding: 0.85rem 0.95rem;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .preview-item:hover {
+            border-color: var(--border-default);
+            background: var(--bg-subtle);
+        }
+
+        .preview-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .preview-board-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-subtle);
+            padding: 0.1rem 0.5rem;
+            border-radius: 5px;
+            max-width: 68%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .preview-date {
+            font-size: 0.73rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .preview-item-title {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.45;
+            word-break: keep-all;
+        }
+
+        .preview-item-summary {
+            margin-top: 0.3rem;
+            font-size: 0.79rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: keep-all;
+        }
+
+        .preview-item-meta {
+            margin-top: 0.35rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .preview-load-more {
+            width: 100%;
+            height: 36px;
+            margin-top: 0.25rem;
+            border-radius: 9px;
+            border: 1px dashed var(--border-default);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.81rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .preview-load-more:hover {
+            background: var(--bg-subtle);
+            color: var(--text-primary);
+            border-style: solid;
+        }
+
+        .preview-skeleton {
+            border-radius: 11px;
+            height: 76px;
+            background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--bg-subtle-hover) 50%, var(--bg-subtle) 75%);
+            background-size: 200% 100%;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .preview-status {
+            padding: 2.5rem 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.65rem;
+            font-size: 0.88rem;
+        }
+
+        .preview-status .icon {
+            font-size: 1.6rem;
+            color: var(--text-muted);
+        }
+
+        .preview-status.error .icon {
+            color: var(--danger);
+        }
+
+        /* 다중 선택 플로팅 액션 바 */
+        .selection-bar {
+            position: fixed;
+            bottom: 1.25rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(18px);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            box-shadow: var(--shadow-toast);
+            padding: 0.55rem 0.75rem;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+            max-width: calc(100vw - 1.5rem);
+            z-index: 950;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+        }
+
+        .selection-bar.visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .selection-count {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            padding: 0 0.45rem 0 0.35rem;
+            white-space: nowrap;
+        }
+
+        .selection-bar .btn-copy,
+        .selection-bar .btn-secondary {
+            height: 34px;
+            flex: 0 0 auto;
+            font-size: 0.8rem;
+            padding: 0 0.75rem;
+        }
+
+        /* 토스트 알림 */
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(14px);
+            background: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+            box-shadow: var(--shadow-toast);
+            padding: 0.62rem 1.05rem;
+            border-radius: 10px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 1200;
+            max-width: calc(100vw - 2rem);
+            transition: opacity 0.18s ease, transform 0.18s ease, bottom 0.2s ease;
+        }
+
+        body.has-selection .toast {
+            bottom: 5.5rem;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast .icon {
+            color: var(--success);
+        }
+
+        .toast.error {
+            background: var(--danger);
+            color: #ffffff;
+        }
+
+        .toast.error .icon {
+            color: #ffffff;
+        }
+
+        /* 모션 허용 환경에서만 가벼운 진입 애니메이션 적용 */
+        @media (prefers-reduced-motion: no-preference) {
+            .card {
+                animation: fadeInUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+                animation-delay: calc(var(--card-index, 0) * 0.04s);
+            }
+
+            .grid.no-card-anim .card {
+                animation: none;
+            }
+
+            .preview-skeleton {
+                animation: shimmer 1.3s infinite linear;
+            }
         }
 
         @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(30px); }
+            from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
-        @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-30px); }
-            to { opacity: 1; transform: translateY(0); }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
         }
 
         @media (max-width: 768px) {
-            body { padding: 2rem 1.25rem; }
-            h1 { font-size: 2.25rem; }
-            .grid { grid-template-columns: 1fr; }
-            .card { padding: 1.75rem; }
+            body { padding: 1.5rem 1rem 2rem; }
+            body.has-selection { padding-bottom: 7.5rem; }
+            header { align-items: flex-start; padding-bottom: 1.25rem; }
+            h1 { font-size: 1.4rem; }
+            .search-box { max-width: 100%; }
+            .toolbar-right { width: 100%; justify-content: space-between; }
+            .toolbar-controls { width: 100%; justify-content: space-between; }
+            .filter-chips {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                max-width: 100%;
+                scrollbar-width: none;
+            }
+            .filter-chips::-webkit-scrollbar { display: none; }
+            .card { padding: 1.25rem; }
+            .drawer-panel { width: 100%; }
+            .selection-bar { justify-content: center; }
+            body.has-selection .toast { bottom: 6.75rem; }
+            footer { justify-content: center; text-align: center; }
+        }
+
+        @media (max-width: 480px) {
+            .meta-info {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .meta-info .meta-item:last-child {
+                grid-column: 1 / -1;
+            }
+            .card-actions {
+                gap: 0.35rem;
+            }
+            .btn-copy,
+            .btn-secondary {
+                padding: 0 0.65rem;
+                font-size: 0.8rem;
+            }
+            .btn-icon-only {
+                padding: 0;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="container">
+    <!-- 인라인 SVG 아이콘 스프라이트 (외부 CDN 의존 제거) -->
+    <svg class="svg-sprite" aria-hidden="true">
+        <symbol id="icon-rss" viewBox="0 0 24 24">
+            <path d="M4 11a9 9 0 0 1 9 9" />
+            <path d="M4 4a16 16 0 0 1 16 16" />
+            <circle cx="5" cy="19" r="1" />
+        </symbol>
+        <symbol id="icon-external-link" viewBox="0 0 24 24">
+            <path d="M15 3h6v6" />
+            <path d="M10 14 21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </symbol>
+        <symbol id="icon-copy" viewBox="0 0 24 24">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24">
+            <path d="M20 6 9 17l-5-5" />
+        </symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24">
+            <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+            <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+        </symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+        </symbol>
+        <symbol id="icon-calendar-clock" viewBox="0 0 24 24">
+            <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h5" />
+            <circle cx="16" cy="16" r="6" />
+            <path d="M16 14v2l1 1" />
+        </symbol>
+        <symbol id="icon-archive" viewBox="0 0 24 24">
+            <rect width="20" height="5" x="2" y="3" rx="1" />
+            <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+            <path d="M10 12h4" />
+        </symbol>
+        <symbol id="icon-file-code" viewBox="0 0 24 24">
+            <path d="M10 12.5 8 15l2 2.5" />
+            <path d="m14 12.5 2 2.5-2 2.5" />
+            <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+        </symbol>
+        <symbol id="icon-inbox" viewBox="0 0 24 24">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+            <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+        </symbol>
+        <symbol id="icon-sun" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+        </symbol>
+        <symbol id="icon-moon" viewBox="0 0 24 24">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M8 16H3v5" />
+        </symbol>
+        <symbol id="icon-clock" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+        </symbol>
+        <symbol id="icon-help" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" x2="12.01" y1="17" y2="17" />
+        </symbol>
+    </svg>
+
+    {{ $baseURL := .baseURL }}
+    {{ $boardLimit := boardPreviewLimit }}
+    {{ $latestDates := .latestDates }}
+
+    <div id="main-container" class="container">
         <header>
-            <h1>RSS 피드 대시보드</h1>
-            <div class="subtitle">
-                <i data-lucide="info" size="18"></i>
-                최대 수집 게시글 수: <strong>{{ .feedConfig.MaxItemCount }}</strong>개
+            <div class="header-brand">
+                <div class="header-title-row">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg class="icon"><use href="#icon-rss" /></svg>
+                    </span>
+                    <h1>RSS 피드 대시보드</h1>
+                </div>
+                {{ if .feedConfig }}
+                <div class="subtitle">
+                    <span>총 <strong>{{ len .feedConfig.Providers }}</strong>개 채널</span>
+                    <span class="subtitle-sep" aria-hidden="true">·</span>
+                    <span>피드당 최대 <strong>{{ .feedConfig.MaxItemCount }}</strong>건 제공</span>
+                </div>
+                {{ end }}
+            </div>
+
+            <div class="header-actions">
+                <button id="open-guide-btn" type="button" class="ghost-btn" title="RSS 피드 구독 방법 안내">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-help" /></svg>
+                    <span>구독 방법</span>
+                </button>
+                {{ if and .feedConfig (gt (len .feedConfig.Providers) 0) }}
+                <button id="export-opml-btn" type="button" class="ghost-btn" title="현재 표시된 피드 목록을 OPML 2.0 파일로 내려받습니다">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
+                    <span>OPML 내보내기 (<span id="opml-count">{{ len .feedConfig.Providers }}</span>)</span>
+                </button>
+                {{ end }}
+                <button id="theme-toggle-btn" type="button" class="ghost-btn icon-btn" aria-label="라이트 모드로 전환" title="라이트 모드로 전환">
+                    <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#icon-sun" /></svg>
+                    <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#icon-moon" /></svg>
+                </button>
             </div>
         </header>
 
-        <main class="grid">
-            {{ $baseURL := .baseURL }}
-            {{ range .feedConfig.Providers }}
-            <section class="card">
-                <div class="card-header">
-                    <div class="site-info">
-                        <div class="site-icon">
-                            <i data-lucide="rss" size="24"></i>
-                        </div>
-                        <div>
-                            <a href="{{ .Config.URL }}" target="_blank" class="site-name-link">
-                                <span class="site-name">{{ .Config.Name }}</span>
-                                <i data-lucide="external-link" size="14" style="opacity: 0.6; color: var(--text-secondary);"></i>
-                            </a>
-                            <div class="site-id">{{ .ID }}</div>
-                        </div>
+        {{ if and .feedConfig (gt (len .feedConfig.Providers) 0) }}
+        <section class="toolbar" aria-label="피드 검색 및 필터">
+            <div class="search-box">
+                <svg class="icon search-icon" aria-hidden="true"><use href="#icon-search" /></svg>
+                <input
+                    id="feed-search"
+                    class="search-input"
+                    type="search"
+                    placeholder="채널명, 게시판명, 키워드 검색... (/)"
+                    autocomplete="off"
+                    aria-label="채널 및 게시판 검색"
+                >
+                <button
+                    id="search-clear"
+                    type="button"
+                    class="search-clear"
+                    aria-label="검색어 지우기"
+                    title="검색어 지우기"
+                >
+                    <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                </button>
+            </div>
+
+            <div class="toolbar-right">
+                <div class="filter-chips" role="group" aria-label="사이트 유형 필터">
+                    <button type="button" class="filter-chip active" data-site-filter="all" aria-pressed="true">
+                        <span>전체</span>
+                        <span class="chip-count">{{ len .feedConfig.Providers }}</span>
+                    </button>
+                    {{ range uniqueSiteTypes .feedConfig.Providers }}
+                    <button type="button" class="filter-chip" data-site-filter="{{ . }}" aria-pressed="false">
+                        <span>{{ siteLabel . }}</span>
+                        <span class="chip-count">{{ siteCount $.feedConfig.Providers . }}</span>
+                    </button>
+                    {{ end }}
+                </div>
+                <div class="toolbar-controls">
+                    <select id="feed-sort" class="toolbar-select" aria-label="채널 정렬 기준">
+                        <option value="default">기본순</option>
+                        <option value="latest">최근 글 순</option>
+                        <option value="name">이름순</option>
+                        <option value="boards">게시판 많은순</option>
+                    </select>
+                    <button id="toolbar-select-all-btn" type="button" class="toolbar-inline-btn" title="현재 표시된 채널 모두 선택 또는 해제">전체 선택</button>
+                    <button id="toolbar-reset-btn" type="button" class="toolbar-inline-btn" title="검색어와 필터 초기화" hidden>초기화</button>
+                    <div id="result-count" class="result-count" aria-live="polite">
+                        {{ len .feedConfig.Providers }}개 채널
                     </div>
                 </div>
+            </div>
+        </section>
+        {{ end }}
 
-                <div class="card-body">
-                    <p class="description">{{ .Config.Description }}</p>
-                    
-                    <div class="boards-section">
-                        <div class="boards-title">게시판 목록</div>
-                        <div class="boards-list">
-                            {{ range .Config.Boards }}
-                            <span class="badge">{{ .Name }}</span>
+        <main id="feed-grid" class="grid">
+            {{ if and .feedConfig (gt (len .feedConfig.Providers) 0) }}
+                {{ range $idx, $p := .feedConfig.Providers }}
+                {{ $feedURL := printf "%s/%s.xml" $baseURL $p.ID }}
+                {{ $latestISO := latestDateISO $latestDates $p.ID }}
+                {{ $latestDisplay := latestDateDisplay $latestDates $p.ID }}
+                {{ $displayName := displayChannelName $p.Config.Name $p.Site }}
+                <section
+                    class="card"
+                    style="--card-index: {{ if lt $idx 6 }}{{ $idx }}{{ else }}6{{ end }};"
+                    data-index="{{ $idx }}"
+                    data-theme="{{ siteTheme $p.Site }}"
+                    data-site="{{ $p.Site }}"
+                    data-site-label="{{ siteLabel $p.Site }}"
+                    data-id="{{ $p.ID }}"
+                    data-name="{{ $p.Config.Name }}"
+                    data-display-name="{{ $displayName }}"
+                    data-url="{{ $p.Config.URL }}"
+                    data-feed-url="{{ $feedURL }}"
+                    data-latest-ts="{{ $latestISO }}"
+                    data-boards-count="{{ len $p.Config.Boards }}"
+                    data-search="{{ providerSearchText $p }}"
+                >
+                    <div class="card-header">
+                        <div class="site-icon" aria-hidden="true">
+                            <svg class="icon"><use href="#icon-rss" /></svg>
+                        </div>
+                        <div class="site-titles">
+                            <a href="{{ $p.Config.URL }}" target="_blank" rel="noopener noreferrer" class="site-name-link" title="{{ $p.Config.Name }}">
+                                <span class="site-name">{{ $displayName }}</span>
+                                <svg class="icon external-icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                            </a>
+                            <div class="site-meta-row">
+                                <span class="site-type-pill">
+                                    <span class="site-type-dot" aria-hidden="true"></span>
+                                    {{ siteLabel $p.Site }}
+                                </span>
+                                <span class="meta-dot-sep" aria-hidden="true">·</span>
+                                <span class="site-id" title="/{{ $p.ID }}.xml">/{{ $p.ID }}.xml</span>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="card-select-btn"
+                            data-select-id="{{ $p.ID }}"
+                            aria-label="{{ $p.Config.Name }} 선택"
+                            aria-pressed="false"
+                            title="선택하여 OPML 내보내기 또는 주소 일괄 복사"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-check" /></svg>
+                        </button>
+                    </div>
+
+                    <div class="card-body">
+                        {{ if $p.Config.Description }}
+                        <p class="description" title="{{ $p.Config.Description }}">{{ $p.Config.Description }}</p>
+                        {{ end }}
+
+                        <div class="boards-section">
+                            <div class="boards-header">
+                                <div class="boards-title">
+                                    <span>게시판 목록</span>
+                                    <span class="boards-count">{{ len $p.Config.Boards }}</span>
+                                </div>
+                            </div>
+                            {{ if gt (len $p.Config.Boards) 0 }}
+                            <div class="boards-list">
+                                {{ range $bIdx, $b := $p.Config.Boards }}
+                                <button
+                                    type="button"
+                                    class="badge{{ if ge $bIdx $boardLimit }} badge-extra{{ end }}"
+                                    data-board-name="{{ $b.Name }}"
+                                    title="{{ if $b.Category }}분류: {{ $b.Category }} · {{ end }}클릭하여 최신 글 미리보기"
+                                >{{ $b.Name }}</button>
+                                {{ end }}
+                                {{ if gt (len $p.Config.Boards) $boardLimit }}
+                                {{ $remain := sub (len $p.Config.Boards) $boardLimit }}
+                                <button
+                                    type="button"
+                                    class="boards-toggle"
+                                    data-remain="{{ $remain }}"
+                                    aria-expanded="false"
+                                >+{{ $remain }}개 더보기</button>
+                                {{ end }}
+                            </div>
+                            {{ else }}
+                            <p class="boards-empty">등록된 게시판이 없습니다.</p>
                             {{ end }}
                         </div>
-                    </div>
 
-                    <div class="meta-info">
-                        <div class="meta-item">
-                            <div class="meta-label">수집 주기</div>
-                            <div class="meta-value">
-                                <i data-lucide="calendar-clock" size="16"></i>
-                                {{ .Scheduler.TimeSpec }}
+                        <div class="meta-info">
+                            <div class="meta-item">
+                                <div class="meta-label">수집 주기</div>
+                                <div class="meta-value" title="Cron 표현식: {{ $p.Scheduler.TimeSpec }}">
+                                    <svg class="icon" aria-hidden="true"><use href="#icon-calendar-clock" /></svg>
+                                    <span class="meta-text">{{ formatCronSchedule $p.Scheduler.TimeSpec }}</span>
+                                </div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-label">보관 기간</div>
+                                <div class="meta-value">
+                                    <svg class="icon" aria-hidden="true"><use href="#icon-archive" /></svg>
+                                    <span class="meta-text">{{ formatArchiveDays $p.Config.ArchiveDays }}</span>
+                                </div>
+                            </div>
+                            <div class="meta-item">
+                                <div class="meta-label">최근 글</div>
+                                <div class="meta-value" title="{{ if $latestISO }}최신 게시글 작성일시: {{ $latestDisplay }}{{ else }}아직 수집된 게시글이 없습니다{{ end }}">
+                                    <svg class="icon" aria-hidden="true"><use href="#icon-clock" /></svg>
+                                    <span class="meta-text latest-article-time" data-latest-date="{{ $latestISO }}">{{ $latestDisplay }}</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="meta-item">
-                            <div class="meta-label">보관 기간</div>
-                            <div class="meta-value">
-                                <i data-lucide="archive" size="16"></i>
-                                {{ .Config.ArchiveDays }}일
-                            </div>
+                    </div>
+
+                    <div class="card-actions">
+                        <button
+                            type="button"
+                            class="btn-copy"
+                            data-copy-url="{{ $feedURL }}"
+                            aria-label="{{ $p.Config.Name }} RSS 주소 복사"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                            <span class="btn-copy-label">RSS 주소 복사</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="btn-secondary btn-preview"
+                            data-preview-id="{{ $p.ID }}"
+                            data-preview-name="{{ $p.Config.Name }}"
+                            data-preview-url="{{ $feedURL }}"
+                            aria-label="{{ $p.Config.Name }} 최근 글 미리보기"
+                            title="최근 수집된 게시글 미리보기"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-eye" /></svg>
+                            <span>미리보기</span>
+                        </button>
+                        <a
+                            href="{{ $feedURL }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn-secondary btn-icon-only"
+                            aria-label="{{ $p.Config.Name }} RSS XML 새 탭으로 열기"
+                            title="RSS XML 원본 열기"
+                        >
+                            <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                        </a>
+                    </div>
+                </section>
+                {{ end }}
+
+                <div id="filter-empty-state" class="empty-state" hidden>
+                    <div class="empty-icon" aria-hidden="true">
+                        <svg class="icon"><use href="#icon-search" /></svg>
+                    </div>
+                    <div class="empty-title">일치하는 RSS 피드가 없습니다</div>
+                    <p class="empty-desc">다른 키워드로 검색하거나 사이트 필터를 초기화해 보세요.</p>
+                    <button id="reset-filters-btn" type="button" class="btn-reset">필터 초기화</button>
+                </div>
+            {{ else }}
+                <div class="empty-state">
+                    <div class="empty-icon" aria-hidden="true">
+                        <svg class="icon"><use href="#icon-inbox" /></svg>
+                    </div>
+                    <div class="empty-title">등록된 RSS 피드 채널이 없습니다</div>
+                    <p class="empty-desc">설정 파일(<code>rss-feed-server.json</code>)에 공급자를 추가한 뒤 서버를 다시 시작해 주세요.</p>
+                </div>
+            {{ end }}
+        </main>
+
+        <footer>
+            <span>RSS Feed Server · RSS 2.0 피드 대시보드</span>
+            <a href="/swagger/index.html" target="_blank" rel="noopener noreferrer" class="footer-link">
+                <svg class="icon" aria-hidden="true"><use href="#icon-file-code" /></svg>
+                <span>API 문서 (Swagger UI)</span>
+            </a>
+        </footer>
+    </div>
+
+    <!-- 다중 선택 플로팅 액션 바 -->
+    <div id="selection-bar" class="selection-bar" role="region" aria-label="선택된 피드 일괄 작업" aria-hidden="true" inert>
+        <span id="selection-count" class="selection-count">0개 선택됨</span>
+        <button id="selection-opml-btn" type="button" class="btn-copy">
+            <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
+            <span>선택 OPML</span>
+        </button>
+        <button id="selection-copy-btn" type="button" class="btn-secondary">
+            <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+            <span>주소 일괄 복사</span>
+        </button>
+        <button id="selection-clear-btn" type="button" class="btn-secondary">
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+            <span>선택 해제</span>
+        </button>
+    </div>
+
+    <!-- 최신 게시글 미리보기 드로어 -->
+    <div id="preview-drawer" class="drawer-backdrop" aria-hidden="true" inert>
+        <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="preview-drawer-title">
+            <div class="drawer-header">
+                <div class="drawer-title-wrap">
+                    <div class="drawer-eyebrow">최근 수집 게시글 미리보기</div>
+                    <h2 id="preview-drawer-title" class="drawer-title">피드 불러오는 중...</h2>
+                    <div id="preview-drawer-url" class="drawer-subtitle"></div>
+                </div>
+                <div class="drawer-header-actions">
+                    <button id="preview-refresh-btn" type="button" class="drawer-icon-btn" aria-label="피드 새로고침" title="최신 피드 다시 불러오기">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-refresh" /></svg>
+                    </button>
+                    <button id="preview-close-btn" type="button" class="drawer-icon-btn" aria-label="미리보기 닫기" title="닫기 (Esc)">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="preview-subbar" class="drawer-subbar" hidden>
+                <div class="drawer-status-row">
+                    <span id="preview-status-text"></span>
+                    <span id="preview-total-count"></span>
+                </div>
+                <div class="preview-search-box">
+                    <svg class="icon search-icon" aria-hidden="true"><use href="#icon-search" /></svg>
+                    <input
+                        id="preview-search"
+                        class="preview-search-input"
+                        type="search"
+                        placeholder="게시글 제목, 내용, 작성자 검색..."
+                        autocomplete="off"
+                        aria-label="미리보기 게시글 검색"
+                    >
+                    <button
+                        id="preview-search-clear"
+                        type="button"
+                        class="search-clear"
+                        aria-label="게시글 검색어 지우기"
+                        title="검색어 지우기"
+                    >
+                        <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                    </button>
+                </div>
+                <div id="preview-board-filters" class="preview-board-filters" role="group" aria-label="게시판 필터"></div>
+            </div>
+            <div id="preview-drawer-body" class="drawer-body"></div>
+            <div class="drawer-footer">
+                <div class="drawer-footer-actions">
+                    <button id="preview-copy-btn" type="button" class="btn-copy">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-copy" /></svg>
+                        <span class="btn-copy-label">RSS 주소 복사</span>
+                    </button>
+                    <a id="preview-open-xml" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                        <span>XML 열기</span>
+                    </a>
+                </div>
+                <div class="drawer-subscribe-row">
+                    <span>RSS 리더로 바로 구독</span>
+                    <div class="drawer-subscribe-links">
+                        <a id="preview-feedly-link" href="#" target="_blank" rel="noopener noreferrer" class="reader-pill-link">
+                            <span>Feedly</span>
+                            <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                        </a>
+                        <a id="preview-inoreader-link" href="#" target="_blank" rel="noopener noreferrer" class="reader-pill-link">
+                            <span>Inoreader</span>
+                            <svg class="icon" aria-hidden="true"><use href="#icon-external-link" /></svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RSS 구독 방법 가이드 모달 -->
+    <div id="guide-modal" class="modal-backdrop" aria-hidden="true" inert>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+            <div class="drawer-header">
+                <div class="drawer-title-wrap">
+                    <div class="drawer-eyebrow">RSS 2.0 시작하기</div>
+                    <h2 id="guide-modal-title" class="drawer-title">RSS 피드 구독 방법</h2>
+                </div>
+                <button id="guide-close-btn" type="button" class="drawer-icon-btn" aria-label="가이드 닫기" title="닫기 (Esc)">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="guide-step">
+                    <span class="guide-step-num" aria-hidden="true">1</span>
+                    <div>
+                        <div class="guide-step-title">RSS 리더 앱 또는 웹 서비스 준비하기</div>
+                        <div class="guide-step-desc">
+                            새 글 알림을 받아볼 RSS 리더를 설치하거나 가입해 주세요. 웹 브라우저, iOS, Android에서 모두 무료로 사용할 수 있습니다.
+                        </div>
+                        <div class="guide-readers">
+                            <a href="https://feedly.com" target="_blank" rel="noopener noreferrer" class="reader-pill-link">Feedly</a>
+                            <a href="https://www.inoreader.com" target="_blank" rel="noopener noreferrer" class="reader-pill-link">Inoreader</a>
+                            <a href="https://netnewswire.com" target="_blank" rel="noopener noreferrer" class="reader-pill-link">NetNewsWire (Mac/iOS)</a>
                         </div>
                     </div>
                 </div>
+                <div class="guide-step">
+                    <span class="guide-step-num" aria-hidden="true">2</span>
+                    <div>
+                        <div class="guide-step-title">원하는 채널만 골라 구독하기</div>
+                        <div class="guide-step-desc">
+                            카드 하단의 <strong>RSS 주소 복사</strong> 버튼을 누른 뒤 리더의 "피드 추가(+)"에 붙여넣거나, <strong>미리보기</strong> 하단의 Feedly·Inoreader 바로 구독 링크를 이용하세요.
+                        </div>
+                    </div>
+                </div>
+                <div class="guide-step">
+                    <span class="guide-step-num" aria-hidden="true">3</span>
+                    <div>
+                        <div class="guide-step-title">여러 채널을 OPML로 한 번에 등록하기</div>
+                        <div class="guide-step-desc">
+                            우측 상단의 <strong>OPML 내보내기</strong> 또는 카드 우측 상단 체크 버튼으로 원하는 채널만 골라 내려받은 <code>.opml</code> 파일을 리더의 "OPML 가져오기(Import)"에 업로드하면 일괄 등록됩니다.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                <a href="{{ $baseURL }}/{{ .ID }}.xml" target="_blank" class="rss-link">
-                    <i data-lucide="radio" size="18"></i>
-                    RSS 피드 구독하기
-                </a>
-            </section>
-            {{ end }}
-        </main>
+    <!-- 하단 토스트 알림 -->
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+        <svg class="icon" aria-hidden="true"><use id="toast-icon-use" href="#icon-check" /></svg>
+        <span id="toast-message"></span>
     </div>
 
     <script>
-        // Lucide 아이콘 렌더링
-        lucide.createIcons();
-        
-        // 카드에 순차적 렌더링 딜레이 추가 (애니메이션)
-        document.addEventListener("DOMContentLoaded", () => {
-            document.querySelectorAll('.card').forEach((card, index) => {
-                card.style.animationDelay = `${index * 0.15 + 0.2}s`;
+        (() => {
+            const mainContainer = document.getElementById('main-container');
+            const feedGrid = document.getElementById('feed-grid');
+            const cards = Array.from(document.querySelectorAll('#feed-grid .card'));
+            const searchInput = document.getElementById('feed-search');
+            const searchClearBtn = document.getElementById('search-clear');
+            const filterChips = Array.from(document.querySelectorAll('[data-site-filter]'));
+            const feedSortSelect = document.getElementById('feed-sort');
+            const toolbarSelectAllBtn = document.getElementById('toolbar-select-all-btn');
+            const toolbarResetBtn = document.getElementById('toolbar-reset-btn');
+            const resultCountEl = document.getElementById('result-count');
+            const filterEmptyEl = document.getElementById('filter-empty-state');
+            const resetFiltersBtn = document.getElementById('reset-filters-btn');
+            const exportOpmlBtn = document.getElementById('export-opml-btn');
+            const opmlCountEl = document.getElementById('opml-count');
+            const themeToggleBtn = document.getElementById('theme-toggle-btn');
+
+            const openGuideBtn = document.getElementById('open-guide-btn');
+            const guideModal = document.getElementById('guide-modal');
+            const guideCloseBtn = document.getElementById('guide-close-btn');
+
+            const selectionBar = document.getElementById('selection-bar');
+            const selectionCountEl = document.getElementById('selection-count');
+            const selectionOpmlBtn = document.getElementById('selection-opml-btn');
+            const selectionCopyBtn = document.getElementById('selection-copy-btn');
+            const selectionClearBtn = document.getElementById('selection-clear-btn');
+
+            const toastEl = document.getElementById('toast');
+            const toastMsgEl = document.getElementById('toast-message');
+            const toastIconUse = document.getElementById('toast-icon-use');
+
+            const drawerBackdrop = document.getElementById('preview-drawer');
+            const drawerTitleEl = document.getElementById('preview-drawer-title');
+            const drawerUrlEl = document.getElementById('preview-drawer-url');
+            const drawerRefreshBtn = document.getElementById('preview-refresh-btn');
+            const drawerSubbarEl = document.getElementById('preview-subbar');
+            const drawerStatusTextEl = document.getElementById('preview-status-text');
+            const drawerTotalCountEl = document.getElementById('preview-total-count');
+            const previewSearchInput = document.getElementById('preview-search');
+            const previewSearchClearBtn = document.getElementById('preview-search-clear');
+            const drawerBoardFiltersEl = document.getElementById('preview-board-filters');
+            const drawerBodyEl = document.getElementById('preview-drawer-body');
+            const drawerCloseBtn = document.getElementById('preview-close-btn');
+            const drawerCopyBtn = document.getElementById('preview-copy-btn');
+            const drawerOpenXmlLink = document.getElementById('preview-open-xml');
+            const drawerFeedlyLink = document.getElementById('preview-feedly-link');
+            const drawerInoreaderLink = document.getElementById('preview-inoreader-link');
+
+            const PREVIEW_PAGE_SIZE = 15;
+            const selectedIDs = new Set();
+
+            let activeSiteFilter = 'all';
+            let activeSort = 'default';
+            let toastTimer = null;
+            let previewAbortController = null;
+            let lastFocusedEl = null;
+            let lastGuideFocusedEl = null;
+            let currentPreviewState = null;
+            let previewItems = [];
+            let previewActiveBoard = 'all';
+            let previewVisibleLimit = PREVIEW_PAGE_SIZE;
+            let previewRenderedCount = 0;
+
+            /* ---------------------------------------------------------------
+             * 공통 날짜 / 텍스트 유틸리티
+             * --------------------------------------------------------------- */
+            function formatRelativeDate(rawDate) {
+                if (!rawDate) return '';
+                const d = new Date(rawDate);
+                if (Number.isNaN(d.getTime())) return rawDate;
+
+                const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+                if (diffSec < 60 && diffSec >= 0) return '방금 전';
+                const diffMin = Math.floor(diffSec / 60);
+                if (diffMin < 60 && diffMin > 0) return `${diffMin}분 전`;
+                const diffHour = Math.floor(diffMin / 60);
+                if (diffHour < 24 && diffHour > 0) return `${diffHour}시간 전`;
+                const diffDay = Math.floor(diffHour / 24);
+                if (diffDay < 7 && diffDay > 0) return `${diffDay}일 전`;
+
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                return `${yyyy}.${mm}.${dd}`;
+            }
+
+            /* ---------------------------------------------------------------
+             * 다크 / 라이트 테마 전환 및 라벨 동기화
+             * --------------------------------------------------------------- */
+            function syncThemeToggleLabel() {
+                if (!themeToggleBtn) return;
+                const isLight = document.documentElement.dataset.theme === 'light';
+                const label = isLight ? '다크 모드로 전환' : '라이트 모드로 전환';
+                themeToggleBtn.setAttribute('aria-label', label);
+                themeToggleBtn.setAttribute('title', label);
+            }
+
+            syncThemeToggleLabel();
+            if (themeToggleBtn) {
+                themeToggleBtn.addEventListener('click', () => {
+                    const isLight = document.documentElement.dataset.theme === 'light';
+                    const next = isLight ? 'dark' : 'light';
+                    document.documentElement.dataset.theme = next;
+                    try {
+                        localStorage.setItem('rss-dashboard-theme', next);
+                    } catch {}
+                    syncThemeToggleLabel();
+                });
+            }
+
+            /* ---------------------------------------------------------------
+             * 토스트 알림
+             * --------------------------------------------------------------- */
+            function showToast(message, isError = false) {
+                if (!toastEl || !toastMsgEl) return;
+                toastMsgEl.textContent = message;
+                toastEl.classList.toggle('error', isError);
+                if (toastIconUse) {
+                    toastIconUse.setAttribute('href', isError ? '#icon-alert' : '#icon-check');
+                }
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('show');
+                }, 2400);
+            }
+
+            /* ---------------------------------------------------------------
+             * 클립보드 복사 (HTTPS Clipboard API + 비보안 환경 폴백)
+             * --------------------------------------------------------------- */
+            async function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    return;
+                }
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                if (!ok) {
+                    throw new Error('copy failed');
+                }
+            }
+
+            function bindCopyButton(btn, getUrl) {
+                if (!btn) return;
+                let resetTimer = null;
+                btn.addEventListener('click', async () => {
+                    const url = getUrl();
+                    if (!url) return;
+                    try {
+                        await copyText(url);
+                        const labelEl = btn.querySelector('.btn-copy-label');
+                        const iconUse = btn.querySelector('use');
+                        btn.classList.add('copied');
+                        if (labelEl) labelEl.textContent = '복사됨!';
+                        if (iconUse) iconUse.setAttribute('href', '#icon-check');
+                        showToast('RSS 피드 주소가 클립보드에 복사되었습니다.');
+
+                        clearTimeout(resetTimer);
+                        resetTimer = setTimeout(() => {
+                            btn.classList.remove('copied');
+                            if (labelEl) labelEl.textContent = 'RSS 주소 복사';
+                            if (iconUse) iconUse.setAttribute('href', '#icon-copy');
+                        }, 2000);
+                    } catch {
+                        showToast('주소 복사에 실패했습니다. 직접 복사해 주세요.', true);
+                    }
+                });
+            }
+
+            document.querySelectorAll('.card .btn-copy').forEach((btn) => {
+                bindCopyButton(btn, () => btn.dataset.copyUrl || '');
             });
-        });
+            bindCopyButton(drawerCopyBtn, () => (currentPreviewState ? currentPreviewState.feedURL : ''));
+
+            /* ---------------------------------------------------------------
+             * 카드 최신 글 상대 시각 표시 및 긴 설명 터치/클릭 펼침
+             * --------------------------------------------------------------- */
+            document.querySelectorAll('.latest-article-time[data-latest-date]').forEach((el) => {
+                const iso = el.dataset.latestDate;
+                if (iso) {
+                    el.textContent = formatRelativeDate(iso);
+                }
+            });
+
+            function syncTruncatedDescriptions() {
+                document.querySelectorAll('.card .description').forEach((desc) => {
+                    const isExpanded = desc.classList.contains('expanded');
+                    const isOverflow = isExpanded || desc.scrollHeight > desc.clientHeight + 1;
+                    desc.classList.toggle('is-truncated', isOverflow);
+                    if (isOverflow) {
+                        desc.setAttribute('role', 'button');
+                        desc.setAttribute('tabindex', '0');
+                        desc.setAttribute('aria-expanded', String(isExpanded));
+                    } else {
+                        desc.removeAttribute('role');
+                        desc.removeAttribute('tabindex');
+                        desc.removeAttribute('aria-expanded');
+                    }
+                });
+            }
+
+            document.querySelectorAll('.card .description').forEach((desc) => {
+                const toggleDesc = () => {
+                    if (!desc.classList.contains('is-truncated')) return;
+                    const expanded = desc.classList.toggle('expanded');
+                    desc.setAttribute('aria-expanded', String(expanded));
+                };
+                desc.addEventListener('click', toggleDesc);
+                desc.addEventListener('keydown', (e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && desc.classList.contains('is-truncated')) {
+                        e.preventDefault();
+                        toggleDesc();
+                    }
+                });
+            });
+
+            syncTruncatedDescriptions();
+            let resizeRaf = null;
+            window.addEventListener('resize', () => {
+                if (resizeRaf) cancelAnimationFrame(resizeRaf);
+                resizeRaf = requestAnimationFrame(syncTruncatedDescriptions);
+            });
+
+            /* ---------------------------------------------------------------
+             * 게시판 배지 접기 / 펼치기
+             * --------------------------------------------------------------- */
+            document.querySelectorAll('.boards-toggle').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const section = btn.closest('.boards-section');
+                    if (!section) return;
+                    const expanded = section.classList.toggle('expanded');
+                    btn.setAttribute('aria-expanded', String(expanded));
+                    btn.textContent = expanded ? '접기' : `+${btn.dataset.remain}개 더보기`;
+                });
+            });
+
+            /* ---------------------------------------------------------------
+             * 실시간 검색, 사이트 유형 필터, 정렬 및 URL 쿼리 동기화
+             * --------------------------------------------------------------- */
+            function syncURLQuery(siteFilter, rawQuery, sortKey) {
+                try {
+                    const url = new URL(window.location.href);
+                    if (siteFilter && siteFilter !== 'all') {
+                        url.searchParams.set('site', siteFilter);
+                    } else {
+                        url.searchParams.delete('site');
+                    }
+                    if (rawQuery) {
+                        url.searchParams.set('q', rawQuery);
+                    } else {
+                        url.searchParams.delete('q');
+                    }
+                    if (sortKey && sortKey !== 'default') {
+                        url.searchParams.set('sort', sortKey);
+                    } else {
+                        url.searchParams.delete('sort');
+                    }
+                    const next = `${url.pathname}${url.search}${url.hash}`;
+                    window.history.replaceState(null, '', next);
+                } catch {}
+            }
+
+            function sortCards(sortKey) {
+                if (!feedGrid) return;
+                feedGrid.classList.add('no-card-anim');
+                cards.sort((a, b) => {
+                    if (sortKey === 'latest') {
+                        const ta = Date.parse(a.dataset.latestTs || '') || 0;
+                        const tb = Date.parse(b.dataset.latestTs || '') || 0;
+                        if (tb !== ta) return tb - ta;
+                    } else if (sortKey === 'name') {
+                        const na = a.dataset.displayName || a.dataset.name || '';
+                        const nb = b.dataset.displayName || b.dataset.name || '';
+                        const cmp = na.localeCompare(nb, 'ko');
+                        if (cmp !== 0) return cmp;
+                    } else if (sortKey === 'boards') {
+                        const ba = Number(a.dataset.boardsCount || 0);
+                        const bb = Number(b.dataset.boardsCount || 0);
+                        if (bb !== ba) return bb - ba;
+                    }
+                    return Number(a.dataset.index || 0) - Number(b.dataset.index || 0);
+                });
+                const anchor = filterEmptyEl && filterEmptyEl.parentNode === feedGrid ? filterEmptyEl : null;
+                cards.forEach((card) => {
+                    feedGrid.insertBefore(card, anchor);
+                });
+            }
+
+            function updateSiteFilterChipsUI() {
+                filterChips.forEach((chip) => {
+                    const isActive = (chip.dataset.siteFilter || 'all') === activeSiteFilter;
+                    chip.classList.toggle('active', isActive);
+                    chip.setAttribute('aria-pressed', String(isActive));
+                });
+            }
+
+            function applyFilters({ syncURL = true } = {}) {
+                const rawQuery = searchInput ? searchInput.value.trim() : '';
+                const query = rawQuery.toLowerCase();
+
+                if (searchClearBtn) {
+                    searchClearBtn.classList.toggle('visible', rawQuery.length > 0);
+                }
+
+                let visibleCount = 0;
+                let queryMatchedTotal = 0;
+                const siteMatchCounts = new Map();
+
+                cards.forEach((card) => {
+                    const site = card.dataset.site || '';
+                    const searchText = card.dataset.search || '';
+                    const matchesQuery = query === '' || searchText.includes(query);
+                    if (matchesQuery) {
+                        queryMatchedTotal += 1;
+                        siteMatchCounts.set(site, (siteMatchCounts.get(site) || 0) + 1);
+                    }
+
+                    const matchesSite = activeSiteFilter === 'all' || site === activeSiteFilter;
+                    const visible = matchesSite && matchesQuery;
+                    card.hidden = !visible;
+
+                    if (visible) {
+                        visibleCount += 1;
+                    }
+
+                    const boardsSection = card.querySelector('.boards-section');
+                    if (boardsSection) {
+                        let extraMatched = false;
+                        boardsSection.querySelectorAll('.badge').forEach((badge) => {
+                            const name = (badge.dataset.boardName || badge.textContent || '').toLowerCase();
+                            const matched = query !== '' && name.includes(query);
+                            badge.classList.toggle('badge-match', matched);
+                            if (matched && badge.classList.contains('badge-extra')) {
+                                extraMatched = true;
+                            }
+                        });
+                        boardsSection.classList.toggle('search-expanded', extraMatched);
+                    }
+                });
+
+                // 검색어 기준 각 사이트 필터 칩 카운트 실시간 갱신
+                filterChips.forEach((chip) => {
+                    const filterKey = chip.dataset.siteFilter || 'all';
+                    const countEl = chip.querySelector('.chip-count');
+                    const count = filterKey === 'all' ? queryMatchedTotal : (siteMatchCounts.get(filterKey) || 0);
+                    if (countEl) {
+                        countEl.textContent = String(count);
+                    }
+                    chip.classList.toggle('chip-empty', filterKey !== 'all' && count === 0);
+                });
+
+                if (resultCountEl) {
+                    if (activeSiteFilter === 'all' && query === '') {
+                        resultCountEl.textContent = `${cards.length}개 채널`;
+                    } else {
+                        resultCountEl.textContent = `${visibleCount} / ${cards.length}개`;
+                    }
+                }
+
+                if (toolbarResetBtn) {
+                    toolbarResetBtn.hidden = activeSiteFilter === 'all' && query === '' && activeSort === 'default';
+                }
+
+                if (opmlCountEl) {
+                    opmlCountEl.textContent = String(visibleCount);
+                }
+                if (exportOpmlBtn) {
+                    exportOpmlBtn.disabled = visibleCount === 0;
+                }
+
+                if (filterEmptyEl) {
+                    filterEmptyEl.hidden = visibleCount > 0;
+                }
+
+                if (syncURL) {
+                    syncURLQuery(activeSiteFilter, rawQuery, activeSort);
+                }
+                updateSelectionUI();
+                requestAnimationFrame(syncTruncatedDescriptions);
+            }
+
+            function resetAllFilters() {
+                activeSiteFilter = 'all';
+                activeSort = 'default';
+                if (searchInput) searchInput.value = '';
+                if (feedSortSelect) feedSortSelect.value = 'default';
+                sortCards('default');
+                updateSiteFilterChipsUI();
+                applyFilters();
+                if (searchInput) searchInput.focus();
+            }
+
+            // 초기 URL 쿼리(site, q, sort) 복원
+            (() => {
+                try {
+                    const params = new URLSearchParams(window.location.search);
+                    const paramQuery = params.get('q');
+                    const paramSite = params.get('site');
+                    const paramSort = params.get('sort');
+                    if (searchInput && paramQuery) {
+                        searchInput.value = paramQuery;
+                    }
+                    if (paramSite && filterChips.some((c) => c.dataset.siteFilter === paramSite)) {
+                        activeSiteFilter = paramSite;
+                    }
+                    if (paramSort && ['default', 'latest', 'name', 'boards'].includes(paramSort)) {
+                        activeSort = paramSort;
+                        if (feedSortSelect) feedSortSelect.value = paramSort;
+                        sortCards(paramSort);
+                    }
+                    updateSiteFilterChipsUI();
+                    if (paramQuery || activeSiteFilter !== 'all' || activeSort !== 'default') {
+                        applyFilters({ syncURL: false });
+                    }
+                } catch {}
+            })();
+
+            if (feedSortSelect) {
+                feedSortSelect.addEventListener('change', () => {
+                    activeSort = feedSortSelect.value || 'default';
+                    sortCards(activeSort);
+                    applyFilters();
+                });
+            }
+
+            if (toolbarResetBtn) {
+                toolbarResetBtn.addEventListener('click', resetAllFilters);
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', () => applyFilters());
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        if (searchInput.value) {
+                            searchInput.value = '';
+                            applyFilters();
+                        } else {
+                            searchInput.blur();
+                        }
+                    }
+                });
+            }
+
+            if (searchClearBtn) {
+                searchClearBtn.addEventListener('click', () => {
+                    if (!searchInput) return;
+                    searchInput.value = '';
+                    applyFilters();
+                    searchInput.focus();
+                });
+            }
+
+            filterChips.forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    activeSiteFilter = chip.dataset.siteFilter || 'all';
+                    updateSiteFilterChipsUI();
+                    applyFilters();
+                });
+            });
+
+            if (resetFiltersBtn) {
+                resetFiltersBtn.addEventListener('click', resetAllFilters);
+            }
+
+            /* ---------------------------------------------------------------
+             * OPML 2.0 내보내기 (전체/필터 & 선택 피드 공용)
+             * --------------------------------------------------------------- */
+            function escapeXML(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&apos;');
+            }
+
+            function downloadOPML(targetCards, filename) {
+                if (!targetCards || targetCards.length === 0) {
+                    showToast('내보낼 RSS 피드가 없습니다.', true);
+                    return;
+                }
+
+                const outlines = targetCards
+                    .map((card) => {
+                        const title = escapeXML(card.dataset.name || card.dataset.id);
+                        const xmlUrl = escapeXML(card.dataset.feedUrl);
+                        const htmlUrl = escapeXML(card.dataset.url);
+                        const category = escapeXML(card.dataset.siteLabel || '');
+                        return `      <outline type="rss" text="${title}" title="${title}" xmlUrl="${xmlUrl}" htmlUrl="${htmlUrl}" category="${category}" />`;
+                    })
+                    .join('\n');
+
+                const nowUTC = new Date().toUTCString();
+                const opml = [
+                    '<?xml version="1.0" encoding="UTF-8"?>',
+                    '<opml version="2.0">',
+                    '  <head>',
+                    '    <title>RSS Feed Server Subscriptions</title>',
+                    `    <dateCreated>${escapeXML(nowUTC)}</dateCreated>`,
+                    '  </head>',
+                    '  <body>',
+                    '    <outline text="RSS Feed Server" title="RSS Feed Server">',
+                    outlines,
+                    '    </outline>',
+                    '  </body>',
+                    '</opml>',
+                    ''
+                ].join('\n');
+
+                const blob = new Blob([opml], { type: 'text/x-opml+xml;charset=utf-8' });
+                const objectUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(objectUrl);
+
+                showToast(`${targetCards.length}개 피드를 OPML 파일로 내보냈습니다.`);
+            }
+
+            if (exportOpmlBtn) {
+                exportOpmlBtn.addEventListener('click', () => {
+                    const visibleCards = cards.filter((c) => !c.hidden);
+                    downloadOPML(visibleCards, 'rss-feeds.opml');
+                });
+            }
+
+            /* ---------------------------------------------------------------
+             * 카드 다중 선택 및 플로팅 일괄 작업 바
+             * --------------------------------------------------------------- */
+            function updateSelectionUI() {
+                const count = selectedIDs.size;
+                const hasSelection = count > 0;
+                const drawerOpen = drawerBackdrop && drawerBackdrop.classList.contains('open');
+                const guideOpen = guideModal && guideModal.classList.contains('open');
+
+                cards.forEach((card) => {
+                    const id = card.dataset.id || '';
+                    const isSelected = selectedIDs.has(id);
+                    card.classList.toggle('selected', isSelected);
+                    const btn = card.querySelector('.card-select-btn');
+                    if (btn) {
+                        btn.setAttribute('aria-pressed', String(isSelected));
+                    }
+                });
+
+                if (toolbarSelectAllBtn) {
+                    const visibleCards = cards.filter((c) => !c.hidden);
+                    const allVisibleSelected = visibleCards.length > 0 && visibleCards.every((c) => selectedIDs.has(c.dataset.id || ''));
+                    toolbarSelectAllBtn.textContent = allVisibleSelected ? '표시 선택 해제' : '전체 선택';
+                    toolbarSelectAllBtn.disabled = visibleCards.length === 0;
+                }
+
+                document.body.classList.toggle('has-selection', hasSelection);
+                if (selectionCountEl) {
+                    selectionCountEl.textContent = `${count}개 선택됨`;
+                }
+                if (selectionBar) {
+                    selectionBar.classList.toggle('visible', hasSelection);
+                    selectionBar.setAttribute('aria-hidden', String(!hasSelection));
+                    selectionBar.inert = !hasSelection || Boolean(drawerOpen) || Boolean(guideOpen);
+                }
+            }
+
+            function getSelectedCards() {
+                return cards.filter((card) => selectedIDs.has(card.dataset.id || ''));
+            }
+
+            document.querySelectorAll('.card-select-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.selectId || '';
+                    if (!id) return;
+                    if (selectedIDs.has(id)) {
+                        selectedIDs.delete(id);
+                    } else {
+                        selectedIDs.add(id);
+                    }
+                    updateSelectionUI();
+                });
+            });
+
+            if (selectionOpmlBtn) {
+                selectionOpmlBtn.addEventListener('click', () => {
+                    downloadOPML(getSelectedCards(), 'rss-feeds-selected.opml');
+                });
+            }
+
+            if (selectionCopyBtn) {
+                selectionCopyBtn.addEventListener('click', async () => {
+                    const urls = getSelectedCards()
+                        .map((card) => card.dataset.feedUrl || '')
+                        .filter(Boolean);
+                    if (urls.length === 0) return;
+                    try {
+                        await copyText(urls.join('\n'));
+                        showToast(`선택한 ${urls.length}개 RSS 주소가 클립보드에 복사되었습니다.`);
+                    } catch {
+                        showToast('주소 복사에 실패했습니다. 직접 복사해 주세요.', true);
+                    }
+                });
+            }
+
+            if (toolbarSelectAllBtn) {
+                toolbarSelectAllBtn.addEventListener('click', () => {
+                    const visibleCards = cards.filter((c) => !c.hidden);
+                    if (visibleCards.length === 0) return;
+                    const allSelected = visibleCards.every((c) => selectedIDs.has(c.dataset.id || ''));
+                    visibleCards.forEach((card) => {
+                        const id = card.dataset.id || '';
+                        if (!id) return;
+                        if (allSelected) {
+                            selectedIDs.delete(id);
+                        } else {
+                            selectedIDs.add(id);
+                        }
+                    });
+                    updateSelectionUI();
+                });
+            }
+
+            if (selectionClearBtn) {
+                selectionClearBtn.addEventListener('click', () => {
+                    selectedIDs.clear();
+                    updateSelectionUI();
+                });
+            }
+
+            /* ---------------------------------------------------------------
+             * 최신 게시글 미리보기 드로어 (동일 오리진 /{id}.xml 직접 파싱)
+             * --------------------------------------------------------------- */
+            function isSafeHttpURL(raw) {
+                try {
+                    const u = new URL(raw, window.location.origin);
+                    return u.protocol === 'http:' || u.protocol === 'https:';
+                } catch {
+                    return false;
+                }
+            }
+
+            function splitBoardPrefix(rawTitle) {
+                const match = /^\[([^\]]+)\]\s*(.*)$/.exec(rawTitle || '');
+                if (match) {
+                    return { board: match[1].trim(), title: match[2].trim() || rawTitle };
+                }
+                return { board: '', title: rawTitle || '(제목 없음)' };
+            }
+
+            function extractSummary(rawDescription) {
+                if (!rawDescription) return '';
+                try {
+                    const htmlDoc = new DOMParser().parseFromString(rawDescription, 'text/html');
+                    const text = (htmlDoc.body ? htmlDoc.body.textContent : '') || '';
+                    return text.replace(/\s+/g, ' ').trim();
+                } catch {
+                    return String(rawDescription).replace(/\s+/g, ' ').trim();
+                }
+            }
+
+            function getFocusableElements(container) {
+                if (!container) return [];
+                return Array.from(
+                    container.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')
+                ).filter((el) => el.offsetParent !== null);
+            }
+
+            function trapFocusInContainer(container, e) {
+                const focusables = getFocusableElements(container);
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+
+            function renderPreviewSkeletons() {
+                if (drawerSubbarEl) drawerSubbarEl.hidden = true;
+                drawerBodyEl.replaceChildren();
+                for (let i = 0; i < 4; i += 1) {
+                    const sk = document.createElement('div');
+                    sk.className = 'preview-skeleton';
+                    drawerBodyEl.appendChild(sk);
+                }
+            }
+
+            function renderPreviewMessage(iconId, text, isError = false, actionLabel = '', onAction = null) {
+                drawerBodyEl.replaceChildren();
+                const wrap = document.createElement('div');
+                wrap.className = isError ? 'preview-status error' : 'preview-status';
+
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'icon');
+                svg.setAttribute('aria-hidden', 'true');
+                const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+                use.setAttribute('href', iconId);
+                svg.appendChild(use);
+
+                const p = document.createElement('p');
+                p.textContent = text;
+
+                wrap.appendChild(svg);
+                wrap.appendChild(p);
+
+                if (onAction) {
+                    const actionBtn = document.createElement('button');
+                    actionBtn.type = 'button';
+                    actionBtn.className = 'btn-reset';
+                    actionBtn.textContent = actionLabel || '다시 시도';
+                    actionBtn.addEventListener('click', onAction);
+                    wrap.appendChild(actionBtn);
+                }
+
+                drawerBodyEl.appendChild(wrap);
+            }
+
+            function updatePreviewBoardFilterActiveUI({ scrollIntoView = false } = {}) {
+                if (!drawerBoardFiltersEl) return;
+                let activeBtn = null;
+                drawerBoardFiltersEl.querySelectorAll('.preview-board-chip').forEach((btn) => {
+                    const isActive = (btn.dataset.boardFilter || 'all') === previewActiveBoard;
+                    btn.classList.toggle('active', isActive);
+                    btn.setAttribute('aria-pressed', String(isActive));
+                    if (isActive) activeBtn = btn;
+                });
+                if (scrollIntoView && activeBtn) {
+                    requestAnimationFrame(() => {
+                        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    });
+                }
+            }
+
+            function renderPreviewBoardFilters() {
+                if (!drawerBoardFiltersEl) return;
+                drawerBoardFiltersEl.replaceChildren();
+
+                const counts = new Map();
+                previewItems.forEach((item) => {
+                    if (!item.board) return;
+                    counts.set(item.board, (counts.get(item.board) || 0) + 1);
+                });
+
+                if (previewActiveBoard !== 'all' && !counts.has(previewActiveBoard)) {
+                    counts.set(previewActiveBoard, 0);
+                }
+
+                const entries = Array.from(counts.entries());
+                if (entries.length === 0) {
+                    drawerBoardFiltersEl.hidden = true;
+                    return;
+                }
+                drawerBoardFiltersEl.hidden = false;
+
+                const createChip = (label, value, count) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'preview-board-chip';
+                    btn.dataset.boardFilter = value;
+                    btn.textContent = `${label} ${count}`;
+                    btn.addEventListener('click', () => {
+                        previewActiveBoard = value;
+                        previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                        updatePreviewBoardFilterActiveUI({ scrollIntoView: true });
+                        renderPreviewItems({ append: false });
+                        drawerBodyEl.scrollTop = 0;
+                    });
+                    return btn;
+                };
+
+                drawerBoardFiltersEl.appendChild(createChip('전체', 'all', previewItems.length));
+                entries.forEach(([boardName, count]) => {
+                    drawerBoardFiltersEl.appendChild(createChip(boardName, boardName, count));
+                });
+
+                updatePreviewBoardFilterActiveUI({ scrollIntoView: true });
+            }
+
+            function createPreviewItemElement(item) {
+                const container = isSafeHttpURL(item.link) ? document.createElement('a') : document.createElement('div');
+                container.className = 'preview-item';
+                if (container.tagName === 'A') {
+                    container.href = item.link;
+                    container.target = '_blank';
+                    container.rel = 'noopener noreferrer';
+                }
+
+                const top = document.createElement('div');
+                top.className = 'preview-item-top';
+
+                if (item.board) {
+                    const tag = document.createElement('span');
+                    tag.className = 'preview-board-tag';
+                    tag.textContent = item.board;
+                    top.appendChild(tag);
+                }
+
+                if (item.pubDate) {
+                    const dateEl = document.createElement('span');
+                    dateEl.className = 'preview-date';
+                    dateEl.textContent = formatRelativeDate(item.pubDate);
+                    dateEl.title = item.pubDate;
+                    top.appendChild(dateEl);
+                }
+
+                const titleEl = document.createElement('div');
+                titleEl.className = 'preview-item-title';
+                titleEl.textContent = item.title;
+
+                if (top.childNodes.length > 0) {
+                    container.appendChild(top);
+                }
+                container.appendChild(titleEl);
+
+                if (item.summary) {
+                    const summaryEl = document.createElement('div');
+                    summaryEl.className = 'preview-item-summary';
+                    summaryEl.textContent = item.summary;
+                    container.appendChild(summaryEl);
+                }
+
+                if (item.author) {
+                    const meta = document.createElement('div');
+                    meta.className = 'preview-item-meta';
+                    meta.textContent = `작성자: ${item.author}`;
+                    container.appendChild(meta);
+                }
+
+                return container;
+            }
+
+            function renderPreviewItems({ append = false } = {}) {
+                const rawQuery = previewSearchInput ? previewSearchInput.value.trim() : '';
+                const query = rawQuery.toLowerCase();
+
+                if (previewSearchClearBtn) {
+                    previewSearchClearBtn.classList.toggle('visible', rawQuery.length > 0);
+                }
+
+                const filtered = previewItems.filter((item) => {
+                    if (previewActiveBoard !== 'all' && item.board !== previewActiveBoard) {
+                        return false;
+                    }
+                    if (query !== '') {
+                        const haystack = `${item.title} ${item.summary} ${item.author} ${item.board}`.toLowerCase();
+                        return haystack.includes(query);
+                    }
+                    return true;
+                });
+
+                if (drawerTotalCountEl) {
+                    if (previewActiveBoard === 'all' && query === '') {
+                        drawerTotalCountEl.textContent = `총 ${previewItems.length}건`;
+                    } else {
+                        drawerTotalCountEl.textContent = `표시 ${filtered.length} / ${previewItems.length}건`;
+                    }
+                }
+
+                if (filtered.length === 0) {
+                    previewRenderedCount = 0;
+                    if (query !== '') {
+                        renderPreviewMessage(
+                            '#icon-search',
+                            `'${rawQuery}'에 해당하는 게시글이 없습니다.`,
+                            false,
+                            '검색어 지우기',
+                            () => {
+                                if (previewSearchInput) previewSearchInput.value = '';
+                                previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                                renderPreviewItems({ append: false });
+                                if (previewSearchInput) previewSearchInput.focus();
+                            }
+                        );
+                    } else {
+                        renderPreviewMessage(
+                            '#icon-inbox',
+                            previewActiveBoard === 'all'
+                                ? '아직 수집된 게시글이 없습니다.'
+                                : `'${previewActiveBoard}' 게시판의 최근 게시글이 없습니다.`,
+                            false,
+                            previewActiveBoard !== 'all' ? '전체 게시글 보기' : '',
+                            previewActiveBoard !== 'all'
+                                ? () => {
+                                    previewActiveBoard = 'all';
+                                    previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                                    updatePreviewBoardFilterActiveUI({ scrollIntoView: true });
+                                    renderPreviewItems({ append: false });
+                                }
+                                : null
+                        );
+                    }
+                    return;
+                }
+
+                const nextLimit = Math.min(previewVisibleLimit, filtered.length);
+                let firstAppendedEl = null;
+
+                if (append && previewRenderedCount > 0 && previewRenderedCount < nextLimit) {
+                    const existingMoreBtn = drawerBodyEl.querySelector('.preview-load-more');
+                    if (existingMoreBtn) existingMoreBtn.remove();
+
+                    const newItems = filtered.slice(previewRenderedCount, nextLimit);
+                    newItems.forEach((item, idx) => {
+                        const el = createPreviewItemElement(item);
+                        if (idx === 0) firstAppendedEl = el;
+                        drawerBodyEl.appendChild(el);
+                    });
+                } else {
+                    drawerBodyEl.replaceChildren();
+                    filtered.slice(0, nextLimit).forEach((item) => {
+                        drawerBodyEl.appendChild(createPreviewItemElement(item));
+                    });
+                }
+
+                previewRenderedCount = nextLimit;
+
+                const remaining = filtered.length - previewRenderedCount;
+                if (remaining > 0) {
+                    const moreBtn = document.createElement('button');
+                    moreBtn.type = 'button';
+                    moreBtn.className = 'preview-load-more';
+                    moreBtn.textContent = `이전 글 더 보기 (+${remaining}건)`;
+                    moreBtn.addEventListener('click', () => {
+                        previewVisibleLimit += PREVIEW_PAGE_SIZE;
+                        renderPreviewItems({ append: true });
+                    });
+                    drawerBodyEl.appendChild(moreBtn);
+                }
+
+                if (append && firstAppendedEl && typeof firstAppendedEl.focus === 'function') {
+                    firstAppendedEl.focus();
+                }
+            }
+
+            async function loadPreviewFeed(state, { bypassCache = false } = {}) {
+                if (previewAbortController) {
+                    previewAbortController.abort();
+                }
+                previewAbortController = new AbortController();
+                if (drawerRefreshBtn) {
+                    drawerRefreshBtn.disabled = true;
+                    drawerRefreshBtn.classList.add('loading');
+                }
+                renderPreviewSkeletons();
+
+                try {
+                    const fetchPath = `/${encodeURIComponent(state.id)}.xml`;
+                    const res = await fetch(fetchPath, {
+                        signal: previewAbortController.signal,
+                        cache: bypassCache ? 'no-cache' : 'default',
+                        headers: { Accept: 'application/rss+xml, application/xml, text/xml' }
+                    });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                    const xmlText = await res.text();
+                    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+                    if (doc.querySelector('parsererror')) {
+                        throw new Error('XML 파싱 오류');
+                    }
+
+                    const lastBuildDate = (doc.querySelector('channel > lastBuildDate')?.textContent || '').trim();
+                    previewItems = Array.from(doc.querySelectorAll('item')).map((item) => {
+                        const rawTitle = (item.querySelector('title')?.textContent || '').trim();
+                        const link = (item.querySelector('link')?.textContent || '').trim();
+                        const author = (item.querySelector('author')?.textContent || '').trim();
+                        const pubDate = (item.querySelector('pubDate')?.textContent || '').trim();
+                        const description = (item.querySelector('description')?.textContent || '').trim();
+                        const { board, title } = splitBoardPrefix(rawTitle);
+                        return {
+                            board,
+                            title,
+                            link,
+                            author,
+                            pubDate,
+                            summary: extractSummary(description)
+                        };
+                    });
+
+                    previewActiveBoard = state.initialBoard || 'all';
+                    previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                    previewRenderedCount = 0;
+
+                    if (previewItems.length === 0) {
+                        if (drawerSubbarEl) drawerSubbarEl.hidden = true;
+                        renderPreviewMessage('#icon-inbox', '아직 수집된 게시글이 없습니다.');
+                        return;
+                    }
+
+                    const latestRefDate = previewItems[0].pubDate || lastBuildDate;
+                    if (drawerStatusTextEl) {
+                        drawerStatusTextEl.textContent = latestRefDate
+                            ? `최근 글 ${formatRelativeDate(latestRefDate)}`
+                            : '피드 로드 완료';
+                        drawerStatusTextEl.title = latestRefDate || '';
+                    }
+                    if (drawerSubbarEl) {
+                        drawerSubbarEl.hidden = false;
+                    }
+
+                    renderPreviewBoardFilters();
+                    renderPreviewItems({ append: false });
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    if (drawerSubbarEl) drawerSubbarEl.hidden = true;
+                    renderPreviewMessage(
+                        '#icon-alert',
+                        '피드 게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+                        true,
+                        '다시 시도',
+                        () => loadPreviewFeed(state, { bypassCache: true })
+                    );
+                } finally {
+                    if (drawerRefreshBtn) {
+                        drawerRefreshBtn.disabled = false;
+                        drawerRefreshBtn.classList.remove('loading');
+                    }
+                }
+            }
+
+            function openPreviewDrawer(state, triggerEl) {
+                if (!drawerBackdrop) return;
+                lastFocusedEl = triggerEl || document.activeElement;
+                currentPreviewState = state;
+                previewItems = [];
+                previewActiveBoard = state.initialBoard || 'all';
+                previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                previewRenderedCount = 0;
+
+                if (previewSearchInput) previewSearchInput.value = '';
+                if (previewSearchClearBtn) previewSearchClearBtn.classList.remove('visible');
+                if (drawerTitleEl) drawerTitleEl.textContent = state.name;
+                if (drawerUrlEl) drawerUrlEl.textContent = state.feedURL;
+                if (drawerOpenXmlLink) drawerOpenXmlLink.href = state.feedURL;
+                if (drawerFeedlyLink) {
+                    drawerFeedlyLink.href = `https://feedly.com/i/subscription/feed/${encodeURIComponent(state.feedURL)}`;
+                }
+                if (drawerInoreaderLink) {
+                    drawerInoreaderLink.href = `https://www.inoreader.com/feed/${encodeURIComponent(state.feedURL)}`;
+                }
+
+                drawerBackdrop.inert = false;
+                if (mainContainer) mainContainer.inert = true;
+                if (selectionBar) selectionBar.inert = true;
+
+                drawerBackdrop.classList.add('open');
+                drawerBackdrop.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+
+                if (drawerCloseBtn) drawerCloseBtn.focus();
+                loadPreviewFeed(state);
+            }
+
+            function closePreviewDrawer() {
+                if (!drawerBackdrop) return;
+                if (previewAbortController) {
+                    previewAbortController.abort();
+                    previewAbortController = null;
+                }
+                drawerBackdrop.classList.remove('open');
+                drawerBackdrop.setAttribute('aria-hidden', 'true');
+                drawerBackdrop.inert = true;
+                if (mainContainer) mainContainer.inert = false;
+                if (selectionBar) selectionBar.inert = selectedIDs.size === 0;
+                document.body.style.overflow = '';
+
+                if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                    lastFocusedEl.focus();
+                }
+            }
+
+            document.querySelectorAll('.btn-preview').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    openPreviewDrawer(
+                        {
+                            id: btn.dataset.previewId || '',
+                            name: btn.dataset.previewName || '',
+                            feedURL: btn.dataset.previewUrl || '',
+                            initialBoard: ''
+                        },
+                        btn
+                    );
+                });
+            });
+
+            // 카드 게시판 배지 클릭 시 해당 게시판 필터가 적용된 미리보기 바로 열기
+            document.querySelectorAll('.card .badge[data-board-name]').forEach((badge) => {
+                badge.addEventListener('click', () => {
+                    const card = badge.closest('.card');
+                    if (!card) return;
+                    openPreviewDrawer(
+                        {
+                            id: card.dataset.id || '',
+                            name: card.dataset.name || '',
+                            feedURL: card.dataset.feedUrl || '',
+                            initialBoard: badge.dataset.boardName || ''
+                        },
+                        badge
+                    );
+                });
+            });
+
+            if (drawerRefreshBtn) {
+                drawerRefreshBtn.addEventListener('click', () => {
+                    if (currentPreviewState) {
+                        loadPreviewFeed(
+                            { ...currentPreviewState, initialBoard: previewActiveBoard === 'all' ? '' : previewActiveBoard },
+                            { bypassCache: true }
+                        );
+                    }
+                });
+            }
+
+            if (drawerCloseBtn) {
+                drawerCloseBtn.addEventListener('click', closePreviewDrawer);
+            }
+
+            if (previewSearchInput) {
+                previewSearchInput.addEventListener('input', () => {
+                    previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                    renderPreviewItems({ append: false });
+                });
+                previewSearchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && previewSearchInput.value) {
+                        e.stopPropagation();
+                        previewSearchInput.value = '';
+                        previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                        renderPreviewItems({ append: false });
+                    }
+                });
+            }
+
+            if (previewSearchClearBtn) {
+                previewSearchClearBtn.addEventListener('click', () => {
+                    if (!previewSearchInput) return;
+                    previewSearchInput.value = '';
+                    previewVisibleLimit = PREVIEW_PAGE_SIZE;
+                    renderPreviewItems({ append: false });
+                    previewSearchInput.focus();
+                });
+            }
+
+            if (drawerBackdrop) {
+                drawerBackdrop.addEventListener('click', (e) => {
+                    if (e.target === drawerBackdrop) {
+                        closePreviewDrawer();
+                    }
+                });
+            }
+
+            /* ---------------------------------------------------------------
+             * RSS 구독 방법 가이드 모달
+             * --------------------------------------------------------------- */
+            function openGuideModal(triggerEl) {
+                if (!guideModal) return;
+                lastGuideFocusedEl = triggerEl || document.activeElement;
+                guideModal.inert = false;
+                if (mainContainer) mainContainer.inert = true;
+                if (selectionBar) selectionBar.inert = true;
+                guideModal.classList.add('open');
+                guideModal.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+                if (guideCloseBtn) guideCloseBtn.focus();
+            }
+
+            function closeGuideModal() {
+                if (!guideModal) return;
+                guideModal.classList.remove('open');
+                guideModal.setAttribute('aria-hidden', 'true');
+                guideModal.inert = true;
+                if (mainContainer) mainContainer.inert = false;
+                if (selectionBar) selectionBar.inert = selectedIDs.size === 0;
+                document.body.style.overflow = '';
+                if (lastGuideFocusedEl && typeof lastGuideFocusedEl.focus === 'function') {
+                    lastGuideFocusedEl.focus();
+                }
+            }
+
+            if (openGuideBtn) {
+                openGuideBtn.addEventListener('click', () => openGuideModal(openGuideBtn));
+            }
+            if (guideCloseBtn) {
+                guideCloseBtn.addEventListener('click', closeGuideModal);
+            }
+            if (guideModal) {
+                guideModal.addEventListener('click', (e) => {
+                    if (e.target === guideModal) {
+                        closeGuideModal();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', (e) => {
+                const guideOpen = guideModal && guideModal.classList.contains('open');
+                if (guideOpen) {
+                    if (e.key === 'Escape') {
+                        closeGuideModal();
+                        return;
+                    }
+                    if (e.key === 'Tab') {
+                        trapFocusInContainer(guideModal, e);
+                        return;
+                    }
+                }
+
+                const drawerOpen = drawerBackdrop && drawerBackdrop.classList.contains('open');
+                if (drawerOpen) {
+                    if (e.key === 'Escape') {
+                        closePreviewDrawer();
+                        return;
+                    }
+                    if (e.key === 'Tab') {
+                        trapFocusInContainer(drawerBackdrop, e);
+                        return;
+                    }
+                }
+
+                if (
+                    e.key === '/' &&
+                    searchInput &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    !e.altKey &&
+                    document.activeElement !== searchInput &&
+                    !drawerOpen &&
+                    !guideOpen
+                ) {
+                    const tag = document.activeElement ? document.activeElement.tagName : '';
+                    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+                        e.preventDefault();
+                        searchInput.focus();
+                        searchInput.select();
+                    }
+                }
+            });
+        })();
     </script>
 </body>
 </html>

@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/darkkaiser/rss-feed-server/internal/service/api/httputil"
+	"github.com/darkkaiser/rss-feed-server/internal/service/api/views"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,7 +32,7 @@ func requestToEcho(t *testing.T, e *echo.Echo, method, path string) *httptest.Re
 // newEchoWithHandler 테스트용 핸들러를 등록한 Echo 인스턴스를 반환하는 헬퍼입니다.
 func newEchoWithHandler(t *testing.T, method, path string, handler echo.HandlerFunc) *echo.Echo {
 	t.Helper()
-	e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+	e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 	e.Add(method, path, handler)
 	return e
 }
@@ -67,22 +67,22 @@ func TestServerConstants(t *testing.T) {
 
 func TestNewEchoServer_Settings(t *testing.T) {
 	t.Run("Debug=true 시 Echo.Debug가 true가 된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{Debug: true, AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{Debug: true, AllowOrigins: []string{"*"}})
 		assert.True(t, e.Debug)
 	})
 
 	t.Run("Debug=false 시 Echo.Debug가 false가 된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{Debug: false, AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{Debug: false, AllowOrigins: []string{"*"}})
 		assert.False(t, e.Debug)
 	})
 
 	t.Run("HideBanner가 true로 설정된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		assert.True(t, e.HideBanner)
 	})
 
 	t.Run("HTTP 서버 타임아웃이 올바르게 설정된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 
 		assert.Equal(t, defaultReadTimeout, e.Server.ReadTimeout)
 		assert.Equal(t, defaultReadHeaderTimeout, e.Server.ReadHeaderTimeout)
@@ -91,12 +91,12 @@ func TestNewEchoServer_Settings(t *testing.T) {
 	})
 
 	t.Run("커스텀 HTTPErrorHandler가 등록된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		assert.NotNil(t, e.HTTPErrorHandler)
 	})
 
 	t.Run("Renderer가 설정된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		assert.NotNil(t, e.Renderer, "templateRenderer가 주입되어야 한다")
 	})
 }
@@ -142,7 +142,7 @@ func TestNewEchoServer_HSTS(t *testing.T) {
 		e := NewEchoServer(ServerConfig{
 			EnableHSTS:   enableHSTS,
 			AllowOrigins: []string{"*"},
-		}, views)
+		})
 		e.GET("/ping", func(c echo.Context) error {
 			return c.String(http.StatusOK, "pong")
 		})
@@ -174,7 +174,7 @@ func TestNewEchoServer_HSTS(t *testing.T) {
 func TestNewEchoServer_CORS(t *testing.T) {
 	t.Run("허용된 Origin의 Preflight 요청에 CORS 헤더가 반환된다", func(t *testing.T) {
 		allowedOrigin := "https://example.com"
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{allowedOrigin}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{allowedOrigin}})
 		e.GET("/api", func(c echo.Context) error { return c.String(http.StatusOK, "ok") })
 
 		req := httptest.NewRequest(http.MethodOptions, "/api", nil)
@@ -187,7 +187,7 @@ func TestNewEchoServer_CORS(t *testing.T) {
 	})
 
 	t.Run("와일드카드(*) Origin 설정 시 모든 출처가 허용된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.GET("/api", func(c echo.Context) error { return c.String(http.StatusOK, "ok") })
 
 		req := httptest.NewRequest(http.MethodOptions, "/api", nil)
@@ -200,7 +200,7 @@ func TestNewEchoServer_CORS(t *testing.T) {
 	})
 
 	t.Run("CORS 허용 메서드는 읽기 전용(GET, HEAD, OPTIONS)으로 제한된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.GET("/api", func(c echo.Context) error { return c.String(http.StatusOK, "ok") })
 
 		req := httptest.NewRequest(http.MethodOptions, "/api", nil)
@@ -253,7 +253,7 @@ func TestNewEchoServer_RequestID(t *testing.T) {
 
 func TestNewEchoServer_BodyLimit(t *testing.T) {
 	t.Run("128K를 초과하는 요청 본문에 413 상태 코드를 반환한다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.POST("/upload", func(c echo.Context) error {
 			return c.String(http.StatusOK, "ok")
 		})
@@ -270,7 +270,7 @@ func TestNewEchoServer_BodyLimit(t *testing.T) {
 	})
 
 	t.Run("128K 이하의 요청 본문은 정상 처리된다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.POST("/upload", func(c echo.Context) error {
 			return c.String(http.StatusOK, "ok")
 		})
@@ -291,7 +291,7 @@ func TestNewEchoServer_BodyLimit(t *testing.T) {
 
 func TestNewEchoServer_PanicRecovery(t *testing.T) {
 	t.Run("핸들러에서 panic이 발생해도 500으로 복구되어 서버가 다운되지 않는다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.GET("/panic", func(c echo.Context) error {
 			panic("테스트 패닉")
 		})
@@ -329,7 +329,7 @@ func errorResponseBody(t *testing.T, rec *httptest.ResponseRecorder) (int, strin
 
 func TestNewEchoServer_ErrorHandler(t *testing.T) {
 	t.Run("존재하지 않는 경로에 대한 404 응답이 한국어 메시지를 포함한다", func(t *testing.T) {
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		rec := requestToEcho(t, e, http.MethodGet, "/non-existent-path")
 
 		assert.Equal(t, http.StatusNotFound, rec.Code)
@@ -378,7 +378,7 @@ func TestNewEchoServer_ErrorHandler(t *testing.T) {
 
 	t.Run("이미 커밋된 응답에 대해서는 추가 응답을 시도하지 않는다", func(t *testing.T) {
 		// 핸들러 내에서 직접 응답을 쓴 후 에러를 반환하는 케이스
-		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
 		e.GET("/committed", func(c echo.Context) error {
 			// 직접 응답을 기록하여 Committed 상태로 만든다
 			c.Response().WriteHeader(http.StatusOK)
@@ -395,32 +395,11 @@ func TestNewEchoServer_ErrorHandler(t *testing.T) {
 }
 
 // =============================================================================
-// templateRenderer 테스트
+// views.Renderer 주입 검증
 // =============================================================================
 
-func TestTemplateRenderer_Render(t *testing.T) {
-	e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}}, views)
-	renderer, ok := e.Renderer.(*templateRenderer)
-	require.True(t, ok, "Renderer는 *templateRenderer여야 한다")
-
-	t.Run("유효한 템플릿 이름으로 렌더링이 성공한다", func(t *testing.T) {
-		var buf bytes.Buffer
-		data := map[string]any{
-			"serviceURL": "http://localhost:8080",
-			"rssFeed": map[string]any{
-				"MaxItemCount": 100,
-				"Providers":    []any{},
-			},
-		}
-		err := renderer.Render(&buf, "rss_summary.tmpl", data, nil)
-		require.NoError(t, err)
-		assert.True(t, strings.Contains(buf.String(), "RSS 피드 대시보드"),
-			"렌더링 결과에 페이지 제목이 포함되어야 한다")
-	})
-
-	t.Run("존재하지 않는 템플릿 이름으로 렌더링 시 에러가 반환된다", func(t *testing.T) {
-		var buf bytes.Buffer
-		err := renderer.Render(&buf, "non_existent_template.tmpl", nil, nil)
-		assert.Error(t, err, "존재하지 않는 템플릿은 에러를 반환해야 한다")
-	})
+func TestNewEchoServer_RendererType(t *testing.T) {
+	e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
+	_, ok := e.Renderer.(*views.Renderer)
+	assert.True(t, ok, "Renderer는 *views.Renderer여야 한다")
 }

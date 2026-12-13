@@ -22,34 +22,45 @@
 ### 2.1 화면 구성 및 제공 정보
 
 1. **상단 헤더**
-   - 페이지 제목(`RSS 피드 대시보드`)과 전역 설정인 **최대 수집 게시글 수**(`rss_feed.max_item_count`)를 배지로 표시합니다.
-2. **프로바이더 카드 그리드**
-   - 설정 파일(`rss_feed.providers`)에 등록된 순서대로 각 채널이 독립 카드로 렌더링됩니다.
-   - **사이트 이름 및 원본 링크**: 공급자 표시 이름(`config.name`)을 클릭하면 대상 웹사이트(`config.url`)가 새 탭으로 열립니다.
-   - **피드 식별자(`id`)**: 구독 URL 경로에 사용되는 고유 ID(예: `ludypang`, `yeosu-cityhall-news`)를 모노스페이스 배지로 표시합니다.
-   - **채널 설명**: 공급자 설명(`config.description`)을 최대 3줄까지 표시합니다(초과 시 말줄임 처리).
-   - **수집 대상 게시판 목록**: 해당 채널에 등록된 모든 게시판 이름(`config.boards[].name`)을 배지 형태로 나열합니다.
-   - **메타 정보**: 백그라운드 크롤링 **수집 주기**(`scheduler.time_spec`, 6필드 Cron 표현식)와 DB **보관 기간**(`config.archive_days`일)을 표시합니다.
-   - **RSS 피드 구독하기 버튼**: `{baseURL}/{id}.xml` 주소로 연결되는 바로가기 버튼입니다. 클릭해 XML 피드를 직접 확인하거나, 우클릭하여 링크 주소를 복사한 뒤 RSS 리더 앱에 바로 등록할 수 있습니다.
+   - 페이지 제목(`RSS 피드 대시보드`)과 **전체 등록 채널 수** 및 **피드당 최대 제공 게시글 수**(`rss_feed.max_item_count`)를 표시합니다.
+   - 우측 유틸리티 영역에서 **구독 방법 가이드 모달(`구독 방법`)**, 현재 표시된 피드 수를 반영한 **OPML 내보내기(`OPML 내보내기 (N)`)**, **라이트/다크 테마 전환** 버튼을 제공합니다.
+2. **검색·필터·정렬 툴바**
+   - **실시간 통합 검색**: 채널명, 피드 ID, 설명, 하위 게시판명·카테고리까지 즉시 검색할 수 있으며, `/` 단축키로 검색창에 바로 포커스할 수 있습니다. 검색어가 접혀 있는 게시판에 매칭되면 해당 카드의 게시판 목록이 자동으로 펼쳐지고 하이라이트됩니다.
+   - **사이트 유형 필터 칩**: 설정에 등록된 사이트 유형(`전체`, `네이버 카페`, `여수시청`, `쌍봉초등학교` 등)별로 카드를 필터링하며, 각 칩의 매칭 채널 수(`.chip-count`)가 검색어에 연동해 실시간 갱신됩니다. 모바일(`768px` 이하)에서는 1줄 가로 스크롤로 표시됩니다.
+   - **정렬·전체 선택·초기화 및 URL 동기화**: `기본순`·`최근 글 순`·`이름순`·`게시판 많은순` 정렬 드롭다운, 현재 표시된 채널 일괄 선택/해제(`전체 선택`), 인라인 `초기화` 버튼을 제공하며 검색어·필터·정렬 상태는 URL 쿼리(`?site=&q=&sort=`)와 `history.replaceState`로 자동 동기화됩니다.
+3. **프로바이더 카드 그리드**
+   - 설정 파일(`rss_feed.providers`)의 기본 순서 또는 선택한 정렬 기준에 따라 각 채널이 사이트 유형별 테마 컬러(네이버 카페 에메랄드, 여수시청 스카이, 쌍봉초등학교 앰버)가 적용된 카드로 렌더링됩니다.
+   - **사이트 이름·원본 링크 및 다중 선택**: 공급자 표시 이름(`config.name`, 네이버 카페의 경우 `"네이버카페 > "` 중복 접두사 자동 정리)을 클릭하면 대상 웹사이트(`config.url`)가 새 탭으로 열리며(`rel="noopener noreferrer"`), 하단에 사이트 유형 배지와 구독 경로(`/{id}.xml`), 우측 상단에 **다중 선택 체크 버튼**이 제공됩니다.
+   - **채널 설명**: 공급자 설명(`config.description`)을 최대 2줄까지 표시하며, 2줄을 초과해 말줄임 처리된 경우 클릭/터치 또는 키보드(`Enter`/`Space`)로 전체 내용을 펼치고 접을 수 있습니다.
+   - **수집 대상 게시판 목록**: 총 게시판 개수를 함께 표시하며, 카드 높이 균형을 위해 기본 상위 6개 배지만 노출하고 초과분은 `+N개 더보기` / `접기` 버튼으로 토글합니다. 각 배지는 클릭 가능한 버튼으로 제공되어 클릭 시 **해당 게시판 필터가 자동 적용된 미리보기 드로어**를 바로 엽니다.
+   - **사람 친화적 메타 정보 (3컬럼 스트립)**: 6필드 Cron **수집 주기**를 한국어 요약(예: `매 10분마다`, `매시 18·38·58분`, 원문 Cron은 툴팁 제공)으로, DB **보관 기간**은 `0`일 때 `무제한`으로, **최근 글**은 DB에서 조회한 채널별 최신 게시글 시각(`상대 시각` / 미수집 시 `수집 대기`, 툴팁으로 절대 시각 제공)으로 표시합니다.
+   - **하단 액션 바**:
+     - **RSS 주소 복사**: 클릭 한 번으로 `{baseURL}/{id}.xml` 주소를 클립보드에 복사하며, 버튼 상태 전환(`복사됨!`)과 하단 토스트 알림으로 즉각 피드백합니다.
+     - **미리보기**: 우측 슬라이드 드로어에서 해당 피드(`/{id}.xml`)의 최근 수집 게시글을 바로 확인할 수 있습니다. 드로어는 초기 **15건 + 증분 더 보기**, **드로어 내 키워드 검색(제목·본문·작성자·게시판)**, **게시판별 필터 칩(자동 스크롤)**, **본문 2줄 요약(XSS 무해화 추출)**, **새로고침(캐시 우회)**, **Feedly·Inoreader 바로 구독 링크**를 제공합니다.
+     - **XML 새 탭 열기**: RSS 2.0 XML 원본을 새 탭으로 엽니다.
+4. **다중 선택 플로팅 액션 바, 가이드 모달, 빈 상태 및 푸터**
+   - 카드를 1개 이상 선택하면 하단 플로팅 바가 나타나 선택된 채널만 모아 **선택 OPML(`rss-feeds-selected.opml`)** 다운로드, **주소 일괄 복사**(줄바꿈 구분), **선택 해제**를 수행할 수 있습니다.
+   - 등록된 채널·게시판이 없거나 검색 결과가 0건일 때 안내 UI와 `필터 초기화` 버튼을 제공하며, 푸터에서 **API 문서 (Swagger UI)**(`/swagger/index.html`)로 이동할 수 있습니다.
 
 ### 2.2 구현 및 UI 특징
 
-- **단일 바이너리 임베드**: 템플릿([rss_summary.tmpl](../internal/service/api/views/templates/rss_summary.tmpl))은 `//go:embed views`를 통해 바이너리 내부에 정적으로 포함되므로, 별도의 HTML/정적 파일 배포 없이 실행 파일만으로 동작합니다.
-- **환경 자동 대응 URL 생성**: 핸들러(`ViewSummary`)가 매 요청의 `c.Scheme()`과 `c.Request().Host`를 조합해 `baseURL`을 동적으로 생성하므로, 로컬(`http://localhost:8080`)이나 운영 리버스 프록시(`https://rss.darkkaiser.com`) 환경 어디서나 올바른 구독 주소가 자동으로 채워집니다.
-- **반응형 다크 글래스모피즘 UI**: `Inter` 웹폰트, `Lucide Icons`, 반투명 카드(`backdrop-filter: blur(16px)`), 순차 페이드인 애니메이션을 적용했으며, 모바일 화면(`768px` 이하)에서는 1열 그리드로 자동 전환됩니다.
+- **단일 바이너리 임베드 & 아이콘 무의존성**: [internal/service/api/views](../internal/service/api/views) 패키지가 `//go:embed templates`로 템플릿([rss_summary.tmpl](../internal/service/api/views/templates/rss_summary.tmpl))을 바이너리에 정적 포함하며, 모든 UI 아이콘을 인라인 SVG 스프라이트로 내장해 외부 아이콘 CDN 장애나 폐쇄망 환경에서도 깨짐 없이 동작합니다.
+- **환경 자동 대응 URL 생성 및 활성도 조회**: 핸들러(`ViewSummary`)가 매 요청의 `c.Scheme()`과 `c.Request().Host`를 조합해 `baseURL`을 동적으로 생성하고, `feedRepo.GetCrawlingCursor(ctx, p.ID, "")`로 각 채널의 최신 게시글 시각(`latestDates`)을 함께 바인딩합니다(개별 조회 실패 시 경고 로그 후 폴백).
+- **다크/라이트 테마 및 접근성**: 첫 방문 시 `prefers-color-scheme`을 반영하고 `localStorage`에 테마를 유지하며, 키보드 포커스 링(`:focus-visible`), `prefers-reduced-motion` 모션 축소 대응, 드로어·모달의 `inert` 배경 비활성화 및 `Tab`/`Shift+Tab` 포커스 트랩(`Esc` 닫기), 모바일 반응형 레이아웃을 모두 지원합니다.
 
 ### 2.3 설정 파일과 대시보드 매핑
 
 | `rss-feed-server.json` 필드 | 대시보드 표시 위치 |
 | :--- | :--- |
-| `rss_feed.max_item_count` | 상단 헤더 "최대 수집 게시글 수" 배지 |
-| `rss_feed.providers[].id` | 카드 헤더의 피드 식별자 배지 및 구독 링크(`/{id}.xml`) |
-| `rss_feed.providers[].config.name` | 카드 제목(원본 사이트 링크 텍스트) |
-| `rss_feed.providers[].config.url` | 카드 제목 클릭 시 이동하는 외부 링크(`target="_blank"`) |
-| `rss_feed.providers[].config.description` | 카드 본문의 채널 설명(최대 3줄) |
-| `rss_feed.providers[].config.boards[].name` | "게시판 목록" 영역의 배지 리스트 |
-| `rss_feed.providers[].scheduler.time_spec` | 하단 메타 정보 "수집 주기" |
-| `rss_feed.providers[].config.archive_days` | 하단 메타 정보 "보관 기간" |
+| `rss_feed.max_item_count` | 상단 헤더 "피드당 최대 N건 제공" 배지 |
+| `rss_feed.providers[].id` | 카드 헤더 구독 경로(`/{id}.xml`), 최신 글 시각(`latestDates`) 매핑, 복사·미리보기·OPML 내보내기 |
+| `rss_feed.providers[].site` | 사이트 유형 필터 칩, 카드 유형 배지 및 테마 컬러 구분 |
+| `rss_feed.providers[].config.name` | 카드 제목(원본 사이트 링크 텍스트, 네이버 카페 중복 접두사 정리) 및 OPML 제목 |
+| `rss_feed.providers[].config.url` | 카드 제목 클릭 시 이동하는 외부 링크(`target="_blank" rel="noopener noreferrer"`) |
+| `rss_feed.providers[].config.description` | 카드 본문의 채널 설명(최대 2줄 + 초과 시 클릭/키보드 펼치기) |
+| `rss_feed.providers[].config.boards[]` | "게시판 목록" 총 개수 및 클릭 가능한 배지(상위 6개 노출 + 더보기, `category` 툴팁, 클릭 시 해당 게시판 미리보기) |
+| `rss_feed.providers[].scheduler.time_spec` | 하단 메타 정보 "수집 주기"(한국어 요약 + 원문 Cron 툴팁) |
+| `rss_feed.providers[].config.archive_days` | 하단 메타 정보 "보관 기간"(`0` → `무제한`) |
 
 ---
 

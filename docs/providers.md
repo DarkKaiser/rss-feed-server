@@ -86,5 +86,7 @@
    - 본문에 `<img>` 태그를 생성할 때는 반드시 `provider.SanitizeImageURL`로 URL을 검증·정규화하고 `html.EscapeString`으로 이스케이프하며, RSS 리더 앱 호환성을 위해 `style` 속성 없이 `<img src="..." alt="...">` 형태로 생성합니다.
 3. **크롤링 서비스에 자동 등록 연결** ([internal/service/crawl/service.go](../internal/service/crawl/service.go))
    - 상단 import에 `_ "github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider/<site>"` blank import를 추가해 `init()` 등록이 실행되도록 합니다.
-4. **단위 테스트 작성 및 검증**
+4. **대시보드 UI 라벨·테마 매핑 추가 (선택)** ([internal/service/api/views/funcs.go](../internal/service/api/views/funcs.go))
+   - `siteLabel()`과 `siteTheme()`의 `switch` 분기에 새 `ProviderSite`의 한글 표시 이름과 카드 테마 키를 추가합니다(미등록 시 원문 사이트 키와 기본 `default` 테마로 폴백).
+5. **단위 테스트 작성 및 검증**
    - `fetcher/mocks` 또는 `httptest.Server`를 활용해 목록 파싱, 본문 추출, 커서 조기 종료, DOM 변경 감지, `ErrContentUnavailable` 단락 케이스를 테스트하고 `go test ./cmd/... ./internal/...`로 검증합니다.

@@ -65,7 +65,7 @@
 | 필드 | 타입 | 필수 | 검증 규칙 | 설명 |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `string` | 필수 | 비어있지 않음 | 사이트 내부 식별자 (네이버 카페의 경우 카페 URL 경로명으로 검색 폴백에 활용) |
-| `name` | `string` | 필수 | 비어있지 않음 | RSS `<channel><title>` 및 대시보드 카드 제목 |
+| `name` | `string` | 필수 | 비어있지 않음 | RSS `<channel><title>` 및 대시보드 카드 제목(네이버 카페는 카드 표시 시 `"네이버카페 > "` 중복 접두사 자동 정리) |
 | `description` | `string` | 선택 | - | RSS `<channel><description>` 및 대시보드 카드 설명 |
 | `url` | `string` | 필수 | 비어있지 않음 | 대상 사이트 루트 URL (로드 시 후행 `/` 자동 제거, 대시보드 원본 링크로 연결) |
 | `boards` | `array` | 선택 | `id` 고유(`unique=ID`) | 수집할 게시판 목록 (`id`, `name` 필수 / `type`, `category` 선택) |

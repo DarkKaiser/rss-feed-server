@@ -1,15 +1,13 @@
 package api
 
 import (
-	"embed"
-	"html/template"
-	"io"
 	"net/http"
 	"time"
 
 	applog "github.com/darkkaiser/notify-server/pkg/log"
 	"github.com/darkkaiser/rss-feed-server/internal/service/api/httputil"
 	appmiddleware "github.com/darkkaiser/rss-feed-server/internal/service/api/middleware"
+	"github.com/darkkaiser/rss-feed-server/internal/service/api/views"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
@@ -110,7 +108,7 @@ type ServerConfig struct {
 //     - 대용량 요청으로 인한 메모리 고갈 및 DoS 공격 방지
 //
 // 라우트 설정은 포함되지 않으며, 반환된 Echo 인스턴스에 별도로 설정해야 합니다.
-func NewEchoServer(cfg ServerConfig, views embed.FS) *echo.Echo {
+func NewEchoServer(cfg ServerConfig) *echo.Echo {
 	e := echo.New()
 
 	e.Debug = cfg.Debug
@@ -173,22 +171,7 @@ func NewEchoServer(cfg ServerConfig, views embed.FS) *echo.Echo {
 	e.Use(middleware.BodyLimit(defaultMaxBodySize))
 
 	// HTML 템플릿 렌더러를 주입합니다. 없으면 c.Render() 호출 시 런타임 오류가 발생합니다.
-	e.Renderer = &templateRenderer{
-		templates: template.Must(template.ParseFS(views, "views/templates/rss_summary.tmpl")),
-	}
+	e.Renderer = views.NewRenderer()
 
 	return e
-}
-
-// templateRenderer echo.Renderer 인터페이스를 구현하는 내부 헬퍼 구조체입니다.
-type templateRenderer struct {
-	templates *template.Template
-}
-
-// 컴파일 타임에 인터페이스 구현 여부를 검증합니다.
-var _ echo.Renderer = (*templateRenderer)(nil)
-
-// Render 지정된 템플릿에 데이터를 바인딩하여 응답 스트림(w)에 씁니다. echo.Renderer 인터페이스를 구현합니다.
-func (t *templateRenderer) Render(w io.Writer, name string, data any, _ echo.Context) error {
-	return t.templates.ExecuteTemplate(w, name, data)
 }

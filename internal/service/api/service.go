@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"embed"
 	"errors"
 	"fmt"
 	"net/http"
@@ -23,9 +22,6 @@ import (
 const component = "api.service"
 
 var (
-	//go:embed views
-	views embed.FS
-
 	// shutdownTimeout Graceful Shutdown 시 최대 대기 시간 (5초)
 	shutdownTimeout = 5 * time.Second
 )
@@ -155,7 +151,7 @@ func (s *Service) setupServer() *echo.Echo {
 		Debug:        s.appConfig.Debug,
 		EnableHSTS:   s.appConfig.WS.TLSServer,
 		AllowOrigins: []string{"*"},
-	}, views)
+	})
 
 	// 3. 라우트 등록
 	RegisterRoutes(e, rssHandler)
