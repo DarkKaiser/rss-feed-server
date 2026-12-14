@@ -1113,6 +1113,7 @@
         }
 
         .drawer-title-wrap {
+            flex: 1;
             min-width: 0;
         }
 
@@ -1128,6 +1129,9 @@
             font-weight: 700;
             color: var(--text-primary);
             line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .drawer-subtitle {
@@ -1135,7 +1139,9 @@
             color: var(--text-muted);
             font-family: 'SFMono-Regular', ui-monospace, Consolas, Menlo, monospace;
             margin-top: 0.25rem;
-            word-break: break-all;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .drawer-header-actions {
@@ -1295,6 +1301,7 @@
 
         .drawer-body {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
             padding: 1.1rem 1.35rem;
             display: flex;
@@ -1451,6 +1458,7 @@
         }
 
         .preview-item {
+            flex-shrink: 0;
             background: var(--bg-surface);
             border: 1px solid var(--border-subtle);
             border-radius: 11px;
@@ -1743,6 +1751,7 @@
         }
 
         .preview-load-more {
+            flex-shrink: 0;
             width: 100%;
             height: 36px;
             margin-top: 0.25rem;
@@ -1764,6 +1773,7 @@
         }
 
         .preview-skeleton {
+            flex-shrink: 0;
             border-radius: 11px;
             height: 76px;
             background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--bg-subtle-hover) 50%, var(--bg-subtle) 75%);
@@ -4045,8 +4055,14 @@
 
                 if (previewSearchInput) previewSearchInput.value = '';
                 if (previewSearchClearBtn) previewSearchClearBtn.classList.remove('visible');
-                if (drawerTitleEl) drawerTitleEl.textContent = state.name;
-                if (drawerUrlEl) drawerUrlEl.textContent = state.feedURL;
+                if (drawerTitleEl) {
+                    drawerTitleEl.textContent = state.name;
+                    drawerTitleEl.title = state.name;
+                }
+                if (drawerUrlEl) {
+                    drawerUrlEl.textContent = state.feedURL;
+                    drawerUrlEl.title = state.feedURL;
+                }
                 if (drawerOpenXmlLink) drawerOpenXmlLink.href = state.feedURL;
                 if (drawerFeedlyLink) {
                     drawerFeedlyLink.href = `https://feedly.com/i/subscription/feed/${encodeURIComponent(state.feedURL)}`;
