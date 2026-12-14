@@ -193,7 +193,7 @@ SSL/TLS 인증서 연동, 리버스 프록시 구성 및 Jenkins 파이프라인
 
 ## 🧪 개발 및 테스트
 
-테스트 대상 패키지 기준 전체 커버리지 **90.6%**(`errors`·`feed`·`httputil`·`crawl` 100.0%, `fetcher` 96.6%, `config`·`middleware` 95.8%, `version` 94.8%, `scraper` 90.9%, `api` 90.7%, `provider` 90.3%, `handler/rss` 88.5%)를 유지하고 있습니다.
+테스트 대상 패키지 기준 전체 커버리지 **91.0%**(`errors`·`feed`·`httputil`·`crawl` 100.0%, `views` 98.5%, `fetcher` 96.6%, `config`·`middleware` 95.8%, `version` 94.8%, `scraper` 90.9%, `api` 90.6%, `provider` 90.3%, `handler/rss` 88.8%)를 유지하고 있습니다.
 
 ```bash
 # 전체 테스트 및 커버리지 리포트

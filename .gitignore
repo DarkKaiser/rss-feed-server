@@ -20,6 +20,19 @@ logs/
 # .idea 폴더
 .idea/
 
+# 로컬 환경 변수 및 개발용 설정
+.env
+.env.*
+!.env.example
+*.local.json
+*.dev.json
+
+# IDE 및 로컬 임시 디렉토리
+.vscode/
+scratch/
+tmp/
+tmp_html/
+
 /rss-feed-server
 /rss-feed-server.db
 /rss-feed-server.db-shm

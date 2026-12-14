@@ -24,8 +24,16 @@ git submodule update --init --recursive
 ```
 
 프로젝트 루트의 `rss-feed-server.json`은 기본적으로 `"debug": true`, `"ws": { "listen_port": 80 }`으로 설정되어 있습니다.
-- 로컬에서 `notify-server` 없이 테스트할 때는 `"debug": true`를 유지하면 알림 클라이언트 초기화를 우회해 실행할 수 있습니다.
+- 로컬에서 `notify-server` 없이 테스트할 때는 `"debug": true`를 유지하면 알림 클라이언트 초기화를 우회해 실행할 수 있으므로 `secrets` 서브모듈 없이도 바로 실행할 수 있습니다.
 - `80` 포트는 시스템 예약 포트(1024 미만)이므로, 관리자 권한 없이 로컬에서 바로 실행하려면 `RSSFEED_WS__LISTEN_PORT=8080` 환경 변수로 포트를 오버라이드하는 것을 권장합니다.
+
+#### `secrets` 비공개 서브모듈 필수 파일 (Docker 프로덕션 빌드용)
+`secrets/` 디렉토리는 별도 비공개 저장소(`rss-feed-server-secrets`)의 Git 서브모듈로 관리되며, Docker 이미지 빌드 시 아래 파일이 필요합니다.
+
+| 파일 경로 | 용도 | 필요 키 / 내용 |
+| :--- | :--- | :--- |
+| `secrets/rss-feed-server.운영.json` | 운영 환경 설정 파일 (`rss-feed-server.json`으로 복사) | 최상위 키: `debug`, `rss_feed`(`max_item_count`, `providers`), `ws`(`tls_server`, `tls_cert_file`, `tls_key_file`, `listen_port`), `notify_api`(`url`, `app_key`, `application_id`) |
+| `secrets/CA/Sectigo_RSA_Domain_Validation_Secure_Server_CA.crt` | 외부 크롤링 대상 서버용 사설 CA 인증서 | `builder` 스테이지에서 `/usr/local/share/ca-certificates/`로 복사 후 `update-ca-certificates`로 등록 |
 
 ### 2.2 실행, 테스트 및 코드 생성
 

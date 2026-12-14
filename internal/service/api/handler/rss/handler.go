@@ -175,9 +175,9 @@ func New(cfg *config.RSSFeedConfig, feedRepo feed.Repository, notifyClient *noti
 }
 
 // ViewSummary godoc
-// @Summary RSS 피드 목록 요약 페이지
-// @Description 현재 서버가 서비스 중인 전체 RSS 피드 목록과 각 피드의 상세 정보를 HTML 대시보드 페이지로 제공합니다.
-// @Description 각 피드의 구독 주소(URL), 사이트 이름, 게시판 목록, 크롤링 주기, 보관 기간 등을 한눈에 확인할 수 있습니다.
+// @Summary RSS 피드 대시보드 페이지
+// @Description 현재 서버가 서비스 중인 전체 RSS 피드 현황과 각 채널의 상세 정보를 HTML 대시보드 페이지로 제공합니다.
+// @Description 채널 검색·사이트 유형 필터·정렬, 최신 글 수집 시각, 원클릭 구독 링크 복사, OPML 일괄 내보내기, 최신 게시글 미리보기 등을 지원합니다.
 // @Tags RSS
 // @Produce text/html
 // @Success 200 {string} string "RSS 피드 목록 HTML 페이지"

@@ -77,7 +77,7 @@ func LoadWithFile(filename string) (*AppConfig, []string, error) {
 	// 3. 환경 변수 로드 (JSON 설정 덮어쓰기)
 	//  - 접두사: RSSFEED_
 	//  - 구분자: 이중 언더스코어(__)를 점(.)으로 변환 (계층 구조 표현)
-	//  - 예: RSSFEED_HTTP_RETRY__MAX_RETRIES -> http_retry.max_retries
+	//  - 예: RSSFEED_WS__LISTEN_PORT -> ws.listen_port
 	if err := k.Load(env.Provider("RSSFEED_", ".", normalizeEnvKey), nil); err != nil {
 		return nil, nil, apperrors.Wrap(err, apperrors.System, "환경 변수 로드 중 오류가 발생하였습니다")
 	}
