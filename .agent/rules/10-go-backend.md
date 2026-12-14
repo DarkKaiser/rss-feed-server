@@ -16,7 +16,7 @@ globs: **/*.go
 ## HTTP API, 에러 응답 및 Swagger
 - HTTP 에러는 `internal/service/api/httputil.ErrorHandler`가 `{"result_code": <status>, "message": "<msg>"}`(`response.ErrorResponse`) JSON으로 통일 응답합니다. 임의의 비표준 에러 JSON 구조를 반환하지 않습니다.
 - 엔드포인트·파라미터·응답을 변경하면 `cmd/rss-feed-server/main.go` 및 `internal/service/api/handler/rss/handler.go`의 Swagger 어노테이션을 함께 수정하고 `swag init -g cmd/rss-feed-server/main.go`를 실행합니다.
-- 대시보드(`GET /`)는 `internal/service/api/views/templates/rss_summary.tmpl`을 `//go:embed`로 바이너리에 내장하므로 별도 프론트엔드 빌드나 외부 CDN 의존성을 도입하지 않습니다.
+- 대시보드(`GET /`)는 `internal/service/api/views/templates/rss_summary.tmpl`을 `//go:embed`로 바이너리에 내장하므로 별도 프론트엔드 빌드나 필수 외부 아이콘·JS CDN 의존성을 도입하지 않습니다(웹폰트는 시스템 폰트 폴백을 전제로 선택 로드).
 
 ## 크롤러 Provider 확장 규칙 (`internal/service/crawl/provider`)
 - 신규 Provider는 `*provider.Base`를 임베딩하고 `SetCrawlArticles(...)`로 수집 함수를 주입하며, 패키지 `init()`에서 `provider.MustRegister(config.ProviderSite..., ...)`로 등록합니다.
