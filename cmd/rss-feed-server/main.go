@@ -29,7 +29,7 @@ import (
 // @description ## 📌 핵심 기능
 // @description
 // @description 1. **통합 RSS 피드 제공**: 여러 형태의 웹 게시판들을 RSS 2.0 표준 규격으로 일원화하여 서빙합니다.
-// @description 2. **피드 목록 요약 페이지**: 서비스 중인 전체 RSS 피드 목록을 HTML 화면(`GET /`)으로 제공합니다.
+// @description 2. **RSS 피드 대시보드**: 서비스 중인 전체 RSS 피드 현황, 검색·필터·정렬, 최신 글 미리보기 및 OPML 내보내기 화면(`GET /`)을 제공합니다.
 // @description 3. **백그라운드 크롤링 엔진**: 설정된 스케줄에 따라 게시글을 미리 수집하므로, 요청 시 별도 외부 서버 조회 없이 빠르게 응답합니다.
 // @description 4. **표준 에러 응답 포맷**: 모든 에러 응답은 `{"result_code": <HTTP 상태 코드>, "message": "<에러 메시지>"}` JSON 형식을 따릅니다.
 // @description
@@ -41,18 +41,16 @@ import (
 // @description - 개별 RSS 피드 응답에는 `Cache-Control: public, max-age=60` 헤더가 포함됩니다.
 // @description
 
-// @termsOfService http://swagger.io/terms/
-
 // @contact.name DarkKaiser
 // @contact.url https://github.com/DarkKaiser
 // @contact.email darkkaiser@gmail.com
 
 // @license.name MIT License
-// @license.url https://github.com/DarkKaiser/rss-feed-server/blob/master/LICENSE
+// @license.url https://github.com/DarkKaiser/rss-feed-server/blob/main/LICENSE
 
 // @host rss.darkkaiser.com
 // @BasePath /
-// @schemes http https
+// @schemes https http
 
 const (
 	banner = `
