@@ -1,0 +1,7 @@
+- 문제 상황
+  - 쌍봉초등학교 홈페이지를 rss-feed-server에서 크롤링할 때
+    'tls: failed to verify certificate: x509: certificate signed by unknown authority' 오류 발생.
+  - 원인: SSL 인증서를 발급한 기관이 신뢰하는 인증기관(CA) 목록에 등록되어 있지 않음.
+- 해결 방법
+  - 신뢰하는 인증기관 목록에 쌍봉초등학교에서 사용 중인 SSL 인증서 발급기관을 직접 등록해야 함.
+  - 이 작업을 Dockerfile 내에서 진행하여 컨테이너 환경에서도 해당 인증서를 신뢰하도록 설정.

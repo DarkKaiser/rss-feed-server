@@ -1,0 +1,285 @@
+name: Build and Deploy (RSS Feed 서버)
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch: # GitHub 웹 UI에서 수동 실행 지원
+
+concurrency:
+  group: deploy-rss-feed-server
+  cancel-in-progress: false
+
+env:
+  PROJECT_NAME: "RSS Feed 서버"
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/darkkaiser/rss-feed-server
+
+jobs:
+  # ============================================================================
+  # 1단계: GitHub 클라우드(ARM64)에서 테스트 및 도커 이미지 빌드·GHCR 푸시
+  # ============================================================================
+  build-and-push:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      build_timestamp: ${{ steps.init.outputs.build_timestamp }}
+      version_tag: ${{ steps.meta.outputs.version_tag }}
+      commit_short: ${{ steps.meta.outputs.commit_short }}
+
+    steps:
+      - name: 환경 검증
+        id: init
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          echo "환경 변수 검증 중..."
+          BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          echo "BUILD_TIMESTAMP=${BUILD_TIMESTAMP}" >> "$GITHUB_ENV"
+          echo "build_timestamp=${BUILD_TIMESTAMP}" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::error::필수 Secret(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)이 설정되지 않았습니다."
+            exit 1
+          fi
+
+          echo "환경 검증 완료 (타임스탬프: ${BUILD_TIMESTAMP})"
+
+      - name: 소스 체크아웃
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git describe --tags 동작을 위해 전체 히스토리 필요
+
+      - name: Git 메타데이터 수집
+        id: meta
+        run: |
+          APP_VERSION=$(git describe --tags --always --dirty)
+          GIT_COMMIT_HASH_SHORT=$(git rev-parse --short HEAD)
+          GIT_COMMIT_HASH_FULL=$(git rev-parse HEAD)
+          if [ -z "$(git status --porcelain)" ]; then
+            GIT_TREE_STATE="clean"
+          else
+            GIT_TREE_STATE="dirty"
+          fi
+
+          {
+            echo "APP_VERSION=${APP_VERSION}"
+            echo "VERSION_TAG=${APP_VERSION}"
+            echo "GIT_COMMIT_HASH_SHORT=${GIT_COMMIT_HASH_SHORT}"
+            echo "GIT_TREE_STATE=${GIT_TREE_STATE}"
+          } >> "$GITHUB_ENV"
+
+          {
+            echo "version_tag=${APP_VERSION}"
+            echo "commit_short=${GIT_COMMIT_HASH_SHORT}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Git 정보:"
+          echo "  버전: ${APP_VERSION}"
+          echo "  상태: ${GIT_TREE_STATE}"
+          echo "  커밋: ${GIT_COMMIT_HASH_SHORT} (${GIT_COMMIT_HASH_FULL})"
+          echo "  빌드: #${GITHUB_RUN_NUMBER}"
+
+      - name: Docker Buildx 설정
+        uses: docker/setup-buildx-action@v4
+
+      - name: GHCR 로그인
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 테스트 및 코드 생성 검증 (tester 스테이지)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          target: tester
+          platforms: linux/arm64
+          load: true
+          tags: rss-feed-server:test
+          cache-from: type=gha,scope=rss-feed-server
+          cache-to: type=gha,mode=max,scope=rss-feed-server
+
+      - name: 테스트 커버리지 추출 및 요약
+        run: |
+          echo "테스트 커버리지 추출 중..."
+          trap 'docker rm -f temp-rss-coverage || true' EXIT
+          docker rm -f temp-rss-coverage || true
+          docker create --name temp-rss-coverage rss-feed-server:test
+          docker cp temp-rss-coverage:/go/src/app/coverage.out ./coverage.out || echo "커버리지 파일을 찾을 수 없습니다."
+          if [ -f ./coverage.out ]; then
+            docker run --rm -v "$(pwd)/coverage.out:/coverage.out" rss-feed-server:test \
+              go tool cover -func=/coverage.out | tail -n 1
+          fi
+
+      - name: 테스트 커버리지 아티팩트 보관
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-out-${{ github.run_number }}
+          path: coverage.out
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: ARM64 프로덕션 이미지 빌드 및 GHCR 푸시
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ env.VERSION_TAG }}
+          build-args: |
+            APP_VERSION=${{ env.APP_VERSION }}
+            GIT_COMMIT_HASH=${{ env.GIT_COMMIT_HASH_SHORT }}
+            GIT_TREE_STATE=${{ env.GIT_TREE_STATE }}
+            BUILD_DATE=${{ env.BUILD_TIMESTAMP }}
+            BUILD_NUMBER=${{ github.run_number }}
+          cache-from: type=gha,scope=rss-feed-server
+          cache-to: type=gha,mode=max,scope=rss-feed-server
+
+      - name: 텔레그램 빌드 실패 알림
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            exit 0
+          fi
+          SHORT_SHA="${GIT_COMMIT_HASH_SHORT:-${GITHUB_SHA:0:7}}"
+          TS="${BUILD_TIMESTAMP:-$(date -u +'%Y-%m-%dT%H:%M:%SZ')}"
+          MESSAGE=$(cat <<EOF
+          【 알림 > GitHub Actions > ${PROJECT_NAME} 】
+
+          ❌ 테스트 또는 이미지 빌드 작업이 실패하였습니다.
+
+          커밋: ${SHORT_SHA}
+          빌드: #${GITHUB_RUN_NUMBER}
+          시간: ${TS}
+
+          ${RUN_URL}
+          EOF
+          )
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" > /dev/null
+
+  # ============================================================================
+  # 2단계: 라즈베리파이 SSH 접속 및 컨테이너 교체·헬스체크
+  # ============================================================================
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 라즈베리파이 SSH 배포 및 헬스체크
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            CONTAINER_NAME="rss-feed-server"
+            SERVICE_PORT="3443"
+
+            cd /usr/local/docker/rss-feed-server
+            echo "최신 GHCR 이미지 다운로드 중..."
+            docker compose pull
+
+            echo "컨테이너 교체 및 기동 중..."
+            docker compose up -d --remove-orphans
+
+            echo "컨테이너 상태 및 응답 확인 중..."
+            HEALTH_OK=0
+            for i in $(seq 1 10); do
+              if ! docker ps --filter "name=^/${CONTAINER_NAME}$" --filter "status=running" --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
+                echo "[${i}/10] 컨테이너가 아직 실행 상태가 아닙니다. 2초 후 재확인합니다..."
+                sleep 2
+                continue
+              fi
+              if docker exec "${CONTAINER_NAME}" sh -c "wget --no-check-certificate -qO /dev/null --timeout=3 https://127.0.0.1:${SERVICE_PORT}/ || wget -qO /dev/null --timeout=3 http://127.0.0.1:${SERVICE_PORT}/"; then
+                echo "응답 확인 성공 (시도 ${i}/10)"
+                HEALTH_OK=1
+                break
+              fi
+              echo "[${i}/10] 서버 기동 대기 중..."
+              sleep 2
+            done
+
+            docker ps -a --filter "name=^/${CONTAINER_NAME}$" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+
+            if [ "${HEALTH_OK}" -ne 1 ]; then
+              echo "헬스체크 최종 실패: 최근 컨테이너 로그를 출력합니다."
+              docker logs --tail 50 "${CONTAINER_NAME}" || true
+              exit 1
+            fi
+
+            echo "미사용 구버전 이미지 정리 중..."
+            docker image prune -f
+
+      - name: 텔레그램 배포 성공 알림
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VERSION_TAG: ${{ needs.build-and-push.outputs.version_tag }}
+          COMMIT_SHORT: ${{ needs.build-and-push.outputs.commit_short }}
+          BUILD_TIMESTAMP: ${{ needs.build-and-push.outputs.build_timestamp }}
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          MESSAGE=$(cat <<EOF
+          【 알림 > GitHub Actions > ${PROJECT_NAME} 】
+
+          ✅ 빌드 및 라즈베리파이 배포 완료
+
+          커밋: ${COMMIT_SHORT}
+          빌드: #${GITHUB_RUN_NUMBER}
+          버전: ${VERSION_TAG}
+          시간: ${BUILD_TIMESTAMP}
+
+          ${RUN_URL}
+          EOF
+          )
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" > /dev/null
+
+      - name: 텔레그램 배포 실패 알림
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COMMIT_SHORT: ${{ needs.build-and-push.outputs.commit_short }}
+          BUILD_TIMESTAMP: ${{ needs.build-and-push.outputs.build_timestamp }}
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          MESSAGE=$(cat <<EOF
+          【 알림 > GitHub Actions > ${PROJECT_NAME} 】
+
+          ❌ 라즈베리파이 배포 또는 헬스체크가 실패하였습니다.
+
+          커밋: ${COMMIT_SHORT}
+          빌드: #${GITHUB_RUN_NUMBER}
+          시간: ${BUILD_TIMESTAMP}
+
+          ${RUN_URL}
+          EOF
+          )
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MESSAGE}" > /dev/null
