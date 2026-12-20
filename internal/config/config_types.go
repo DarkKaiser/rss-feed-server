@@ -63,10 +63,22 @@ func (c *RSSFeedConfig) validate(v *validator.Validate) error {
 		return err
 	}
 
+	// API 핸들러가 Provider ID를 소문자 키로 인덱싱하므로 대소문자 구분 없이 중복을 차단합니다.
+	seenProviderIDs := make(map[string]string, len(c.Providers))
 	// 네이버 카페 club_id 중복 여부를 추적하기 위한 맵
 	seenClubIDs := make(map[string]string)
 
 	for _, p := range c.Providers {
+		if p != nil {
+			normalizedID := strings.ToLower(strings.TrimSpace(p.ID))
+			if normalizedID != "" {
+				if existingID, exists := seenProviderIDs[normalizedID]; exists {
+					return apperrors.Newf(apperrors.InvalidInput, "RSS 피드 설정 내에 중복된 RSS 피드 공급자(Provider) ID가 존재합니다 ('%s', '%s')", existingID, p.ID)
+				}
+				seenProviderIDs[normalizedID] = p.ID
+			}
+		}
+
 		if err := p.validate(v, seenClubIDs); err != nil {
 			return err
 		}

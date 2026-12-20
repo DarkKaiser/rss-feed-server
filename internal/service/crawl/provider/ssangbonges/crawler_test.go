@@ -257,3 +257,22 @@ func TestCrawlSingleBoard_PostRetrySucceedsWithPreservedBody(t *testing.T) {
 	mockInner.AssertExpectations(t)
 	r.AssertExpectations(t)
 }
+
+func TestCrawlArticles_ContextCanceled_StopsRemainingBoards(t *testing.T) {
+	f := fetchermocks.NewMockFetcher()
+	r := new(mockFeedRepo)
+	b1 := &config.BoardConfig{ID: "156452", Name: "공지사항", Type: boardTypeList1}
+	b2 := &config.BoardConfig{ID: "156453", Name: "학교앨범", Type: boardTypePhoto1}
+	c := setupTestCrawler(t, f, r, []*config.BoardConfig{b1, b2})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	articles, cursors, msg, err := c.crawlArticles(ctx)
+
+	assert.NoError(t, err)
+	assert.Empty(t, msg)
+	assert.Empty(t, articles)
+	assert.Empty(t, cursors)
+	r.AssertNotCalled(t, "GetCrawlingCursor", mock.Anything, mock.Anything, mock.Anything)
+}

@@ -432,3 +432,22 @@ func TestCrawlArticles_MultiBoard_PartialError(t *testing.T) {
 	assert.Empty(t, cursors)
 	r.AssertExpectations(t)
 }
+
+func TestCrawlArticles_ContextCanceled_StopsRemainingBoards(t *testing.T) {
+	f := fetchermocks.NewMockFetcher()
+	r := new(mockFeedRepo)
+	b1 := &config.BoardConfig{ID: "notice", Name: "공지사항", Type: boardTypeList1}
+	b2 := &config.BoardConfig{ID: "hotnews", Name: "여수주요소식", Type: boardTypePhotoNews}
+	c := setupTestCrawler(t, f, r, []*config.BoardConfig{b1, b2})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	articles, cursors, msg, err := c.crawlArticles(ctx)
+
+	assert.NoError(t, err)
+	assert.Empty(t, msg)
+	assert.Empty(t, articles)
+	assert.Empty(t, cursors)
+	r.AssertNotCalled(t, "GetCrawlingCursor", mock.Anything, mock.Anything, mock.Anything)
+}
