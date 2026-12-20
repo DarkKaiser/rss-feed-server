@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -47,6 +49,8 @@ type Service struct {
 
 	notifyClient *notify.Client
 
+	fatalErrC chan<- error
+
 	running   bool
 	runningMu sync.Mutex
 }
@@ -73,6 +77,12 @@ func NewService(appConfig *config.AppConfig, feedRepo feed.Repository, notifyCli
 		running:   false,
 		runningMu: sync.Mutex{},
 	}
+}
+
+// SetFatalErrorChannel HTTP 서버가 런타임에 예기치 않게 종료되었을 때
+// 상위 실행기(main)에 치명적 오류를 통지하기 위한 채널을 설정합니다.
+func (s *Service) SetFatalErrorChannel(ch chan<- error) {
+	s.fatalErrC = ch
 }
 
 // Start API 서비스를 시작합니다.
@@ -111,9 +121,29 @@ func (s *Service) Start(serviceStopCtx context.Context, serviceStopWG *sync.Wait
 		return nil
 	}
 
+	addr := fmt.Sprintf(":%d", s.appConfig.WS.ListenPort)
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		serviceStopWG.Done()
+		return apperrors.Wrap(err, apperrors.System, fmt.Sprintf("HTTP 서버 포트(%s) 바인딩에 실패했습니다", addr))
+	}
+
+	if s.appConfig.WS.TLSServer {
+		cert, err := tls.LoadX509KeyPair(s.appConfig.WS.TLSCertFile, s.appConfig.WS.TLSKeyFile)
+		if err != nil {
+			_ = ln.Close()
+			serviceStopWG.Done()
+			return apperrors.Wrap(err, apperrors.InvalidInput, "TLS 인증서 또는 개인키 로드에 실패했습니다")
+		}
+		ln = tls.NewListener(ln, &tls.Config{
+			Certificates: []tls.Certificate{cert},
+			MinVersion:   tls.VersionTLS12,
+		})
+	}
+
 	s.running = true
 
-	go s.runEventLoop(serviceStopCtx, serviceStopWG)
+	go s.runEventLoopWithListener(serviceStopCtx, serviceStopWG, ln)
 
 	applog.WithComponent(component).Info("서비스 시작 완료: API 서비스가 정상적으로 초기화되었습니다")
 
@@ -123,6 +153,10 @@ func (s *Service) Start(serviceStopCtx context.Context, serviceStopWG *sync.Wait
 // runEventLoop 서비스의 메인 실행 루프입니다.
 // 서버 설정, HTTP 서버 시작, Shutdown 대기를 순차적으로 수행합니다.
 func (s *Service) runEventLoop(serviceStopCtx context.Context, serviceStopWG *sync.WaitGroup) {
+	s.runEventLoopWithListener(serviceStopCtx, serviceStopWG, nil)
+}
+
+func (s *Service) runEventLoopWithListener(serviceStopCtx context.Context, serviceStopWG *sync.WaitGroup, ln net.Listener) {
 	defer serviceStopWG.Done()
 
 	// 서버 설정
@@ -130,10 +164,11 @@ func (s *Service) runEventLoop(serviceStopCtx context.Context, serviceStopWG *sy
 
 	// HTTP 서버 시작
 	httpServerDone := make(chan struct{})
-	go s.startHTTPServer(serviceStopCtx, e, httpServerDone)
+	httpServerErrC := make(chan error, 1)
+	go s.startHTTPServerWithListener(serviceStopCtx, e, ln, httpServerDone, httpServerErrC)
 
 	// Shutdown 대기
-	s.waitForShutdown(serviceStopCtx, e, httpServerDone)
+	s.waitForShutdown(serviceStopCtx, e, httpServerDone, httpServerErrC)
 }
 
 // setupServer Echo 서버 인스턴스를 생성하고 모든 설정을 완료합니다.
@@ -148,9 +183,10 @@ func (s *Service) setupServer() *echo.Echo {
 
 	// 2. Echo 서버 생성 (미들웨어 체인 포함)
 	e := NewEchoServer(ServerConfig{
-		Debug:        s.appConfig.Debug,
-		EnableHSTS:   s.appConfig.WS.TLSServer,
-		AllowOrigins: []string{"*"},
+		Debug:          s.appConfig.Debug,
+		EnableHSTS:     s.appConfig.WS.TLSServer,
+		AllowOrigins:   []string{"*"},
+		TrustedProxies: s.appConfig.WS.TrustedProxies,
 	})
 
 	// 3. 라우트 등록
@@ -171,6 +207,10 @@ func (s *Service) setupServer() *echo.Echo {
 //
 // Note: 이 함수는 블로킹되며, 서버가 종료될 때까지 반환되지 않습니다.
 func (s *Service) startHTTPServer(serviceStopCtx context.Context, e *echo.Echo, httpServerDone chan struct{}) {
+	s.startHTTPServerWithListener(serviceStopCtx, e, nil, httpServerDone, nil)
+}
+
+func (s *Service) startHTTPServerWithListener(serviceStopCtx context.Context, e *echo.Echo, ln net.Listener, httpServerDone chan struct{}, httpServerErrC chan<- error) {
 	defer close(httpServerDone)
 
 	port := s.appConfig.WS.ListenPort
@@ -179,7 +219,10 @@ func (s *Service) startHTTPServer(serviceStopCtx context.Context, e *echo.Echo, 
 	}).Debug("HTTP 서버 가동: 리스너가 포트에 바인딩되었습니다")
 
 	var err error
-	if s.appConfig.WS.TLSServer {
+	if ln != nil {
+		e.Server.Handler = e
+		err = e.Server.Serve(ln)
+	} else if s.appConfig.WS.TLSServer {
 		err = e.StartTLS(
 			fmt.Sprintf(":%d", port),
 			s.appConfig.WS.TLSCertFile,
@@ -190,6 +233,13 @@ func (s *Service) startHTTPServer(serviceStopCtx context.Context, e *echo.Echo, 
 	}
 
 	s.handleServerError(serviceStopCtx, err)
+
+	if httpServerErrC != nil && err != nil && !errors.Is(err, http.ErrServerClosed) {
+		select {
+		case httpServerErrC <- err:
+		default:
+		}
+	}
 }
 
 // handleServerError HTTP 서버 시작 중 발생한 에러를 처리합니다.
@@ -240,7 +290,7 @@ func (s *Service) handleServerError(_ context.Context, err error) {
 //   - httpServerDone: HTTP 서버 종료가 완료되었음을 부모 루틴에 알리기 위한 신호 채널
 //
 // Note: 이 함수는 서비스가 완전히 종료될 때까지 블로킹됩니다.
-func (s *Service) waitForShutdown(serviceStopCtx context.Context, e *echo.Echo, httpServerDone chan struct{}) {
+func (s *Service) waitForShutdown(serviceStopCtx context.Context, e *echo.Echo, httpServerDone chan struct{}, httpServerErrC <-chan error) {
 	select {
 	case <-serviceStopCtx.Done():
 		// 정상적인 종료 신호 수신
@@ -248,10 +298,27 @@ func (s *Service) waitForShutdown(serviceStopCtx context.Context, e *echo.Echo, 
 
 	case <-httpServerDone:
 		// HTTP 서버가 예기치 않게 종료됨 (포트 바인딩 실패, 패닉 등)
-		// 이미 종료되었으므로 Shutdown 호출 없이 상태만 정리
+		// 이미 종료되었으므로 Shutdown 호출 없이 상태만 정리하고, 상위 실행기에 치명적 오류를 통지
 		applog.WithComponent(component).Error("비정상 종료: API 서비스가 예기치 않게 중단되었습니다")
 
 		s.cleanup()
+
+		var serverErr error
+		if httpServerErrC != nil {
+			select {
+			case serverErr = <-httpServerErrC:
+			default:
+			}
+		}
+		if serverErr == nil {
+			serverErr = apperrors.New(apperrors.System, "HTTP 서버가 예기치 않게 종료되었습니다")
+		}
+		if s.fatalErrC != nil {
+			select {
+			case s.fatalErrC <- serverErr:
+			default:
+			}
+		}
 
 		return
 	}

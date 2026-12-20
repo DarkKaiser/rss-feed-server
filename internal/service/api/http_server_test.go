@@ -403,3 +403,44 @@ func TestNewEchoServer_RendererType(t *testing.T) {
 	_, ok := e.Renderer.(*views.Renderer)
 	assert.True(t, ok, "Renderer는 *views.Renderer여야 한다")
 }
+
+func TestNewEchoServer_IPExtractor(t *testing.T) {
+	t.Run("TrustedProxies 미설정 시 X-Forwarded-For 헤더를 무시하고 RemoteAddr만 사용한다", func(t *testing.T) {
+		e := NewEchoServer(ServerConfig{AllowOrigins: []string{"*"}})
+		var realIP string
+		e.GET("/ip", func(c echo.Context) error {
+			realIP = c.RealIP()
+			return c.String(http.StatusOK, realIP)
+		})
+
+		req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+		req.RemoteAddr = "198.51.100.10:12345"
+		req.Header.Set("X-Forwarded-For", "203.0.113.99")
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "198.51.100.10", realIP)
+	})
+
+	t.Run("TrustedProxies에 포함된 프록시에서 온 요청은 X-Forwarded-For 헤더를 신뢰한다", func(t *testing.T) {
+		e := NewEchoServer(ServerConfig{
+			AllowOrigins:   []string{"*"},
+			TrustedProxies: []string{"10.0.0.0/8"},
+		})
+		var realIP string
+		e.GET("/ip", func(c echo.Context) error {
+			realIP = c.RealIP()
+			return c.String(http.StatusOK, realIP)
+		})
+
+		req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+		req.RemoteAddr = "10.1.2.3:12345"
+		req.Header.Set("X-Forwarded-For", "203.0.113.99")
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "203.0.113.99", realIP)
+	})
+}

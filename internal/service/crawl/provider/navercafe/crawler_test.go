@@ -35,6 +35,11 @@ func (m *mockFeedRepo) GetArticles(ctx context.Context, providerID string, board
 	return args.Get(0).([]*feed.Article), args.Error(1)
 }
 
+func (m *mockFeedRepo) GetLatestArticleDates(ctx context.Context) (map[string]time.Time, error) {
+	args := m.Called(ctx)
+	return args.Get(0).(map[string]time.Time), args.Error(1)
+}
+
 func (m *mockFeedRepo) GetCrawlingCursor(ctx context.Context, providerID, boardID string) (string, time.Time, error) {
 	args := m.Called(ctx, providerID, boardID)
 	return args.String(0), args.Get(1).(time.Time), args.Error(2)

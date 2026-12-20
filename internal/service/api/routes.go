@@ -10,7 +10,7 @@ import (
 // RegisterRoutes API 서비스의 전역 라우트를 등록합니다.
 //
 // 이 함수는 다음과 같은 엔드포인트들을 설정합니다:
-//   - RSS 피드 서비스: RSS 요약 정보(/) 및 개별 RSS 피드(/:id) 제공
+//   - RSS 피드 서비스: RSS 요약 정보(/), 헬스체크(/healthz) 및 개별 RSS 피드(/:id) 제공
 //   - API 문서: Swagger UI (/swagger/*) 제공
 func RegisterRoutes(e *echo.Echo, h *rss.Handler) {
 	registerRSSRoutes(e, h)
@@ -18,6 +18,7 @@ func RegisterRoutes(e *echo.Echo, h *rss.Handler) {
 }
 
 func registerRSSRoutes(e *echo.Echo, h *rss.Handler) {
+	e.GET("/healthz", h.HealthCheck)
 	e.GET("/", h.ViewSummary)
 	e.GET("/:id", h.GetFeed)
 }

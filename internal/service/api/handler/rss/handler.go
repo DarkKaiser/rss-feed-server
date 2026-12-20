@@ -194,21 +194,11 @@ func (h *Handler) ViewSummary(c echo.Context) error {
 	})
 	logger.Debug("RSS 피드 목록 요약 페이지 조회")
 
-	latestDates := make(map[string]time.Time, len(h.cfg.Providers))
-	ctx := c.Request().Context()
-	for _, p := range h.cfg.Providers {
-		if p == nil || p.ID == "" {
-			continue
-		}
-		_, latestAt, err := h.feedRepo.GetCrawlingCursor(ctx, p.ID, "")
-		if err != nil {
-			// 개별 채널의 활성도 조회 실패로 대시보드 전체 렌더링이 중단되지 않도록 경고만 남깁니다.
-			logger.Warnf("채널 최신 글 시각 조회 실패 (p_id:%s, error:%v)", p.ID, err)
-			continue
-		}
-		if !latestAt.IsZero() {
-			latestDates[p.ID] = latestAt
-		}
+	latestDates, err := h.feedRepo.GetLatestArticleDates(c.Request().Context())
+	if err != nil {
+		// 최신 글 시각 일괄 조회 실패 시에도 대시보드 전체 렌더링이 중단되지 않도록 경고만 남깁니다.
+		logger.Warnf("채널별 최신 글 시각 일괄 조회 실패 (error:%v)", err)
+		latestDates = make(map[string]time.Time)
 	}
 
 	return c.Render(http.StatusOK, "rss_summary.tmpl", map[string]any{
@@ -216,6 +206,17 @@ func (h *Handler) ViewSummary(c echo.Context) error {
 		"feedConfig":  h.cfg,
 		"latestDates": latestDates,
 	})
+}
+
+// HealthCheck godoc
+// @Summary 서버 헬스체크
+// @Description 컨테이너 및 로드밸런서의 생존 여부(Liveness) 확인을 위한 경량 헬스체크 엔드포인트입니다.
+// @Tags System
+// @Produce text/plain
+// @Success 200 {string} string "ok"
+// @Router /healthz [get]
+func (h *Handler) HealthCheck(c echo.Context) error {
+	return c.String(http.StatusOK, "ok")
 }
 
 // GetFeed godoc

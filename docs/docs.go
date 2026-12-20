@@ -55,6 +55,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/healthz": {
+            "get": {
+                "description": "컨테이너 및 로드밸런서의 생존 여부(Liveness) 확인을 위한 경량 헬스체크 엔드포인트입니다.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "System"
+                ],
+                "summary": "서버 헬스체크",
+                "responses": {
+                    "200": {
+                        "description": "ok",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/{id}": {
             "get": {
                 "description": "지정된 식별자(id)에 해당하는 게시판의 최신 게시글을 RSS 2.0 규격의 XML 형식으로 반환합니다.\nRSS 리더 앱(Feedly, Inoreader 등)의 구독 주소로 직접 사용할 수 있습니다.\n\n**식별자 형식**: ` + "`" + `/{id}` + "`" + ` 와 ` + "`" + `/{id}.xml` + "`" + ` 형식 모두 동일하게 처리되며, 대소문자를 구분하지 않습니다.",
