@@ -27,6 +27,7 @@
 | `RSSFEED_WS__TLS_SERVER` | `ws.tls_server` | `true` |
 | `RSSFEED_WS__TLS_CERT_FILE` | `ws.tls_cert_file` | `/etc/letsencrypt/live/npm-1/fullchain.pem` |
 | `RSSFEED_WS__TLS_KEY_FILE` | `ws.tls_key_file` | `/etc/letsencrypt/live/npm-1/privkey.pem` |
+| `RSSFEED_WS__TRUSTED_PROXIES` | `ws.trusted_proxies` | `127.0.0.1,172.17.0.0/16` |
 | `RSSFEED_NOTIFY_API__URL` | `notify_api.url` | `https://api.darkkaiser.com` |
 | `RSSFEED_NOTIFY_API__APP_KEY` | `notify_api.app_key` | `your-app-key` |
 | `RSSFEED_NOTIFY_API__APPLICATION_ID` | `notify_api.application_id` | `rss-feed-server` |
@@ -80,6 +81,7 @@
 | `tls_cert_file` | `string` | 조건부 | `tls_server: true` 시 필수 및 실제 파일 존재 | TLS 인증서 파일 경로 (`fullchain.pem`) |
 | `tls_key_file` | `string` | 조건부 | `tls_server: true` 시 필수 및 실제 파일 존재 | TLS 개인키 파일 경로 (`privkey.pem`) |
 | `listen_port` | `int` | 필수 | `1 ~ 65535` (기본 `8080`) | 리스닝 포트. `1024` 미만 설정 시 기동 로그에 권장 경고(`Warn`) 출력 |
+| `trusted_proxies` | `[]string` | 선택 | `[]` | `X-Forwarded-For` 헤더를 신뢰할 리버스 프록시 IP 또는 CIDR 목록. 비어 있으면 프록시 헤더를 신뢰하지 않고 직접 연결 IP(`RemoteAddr`)만 사용하며, 유효하지 않은 항목은 경고 로그 후 무시 |
 
 ### 알림 서버 설정 (`notify_api`)
 

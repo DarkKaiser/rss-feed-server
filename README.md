@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Echo-v4-02303A?style=flat&logo=Echo&logoColor=white" alt="Echo v4" />
   <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat&logo=SQLite&logoColor=white" alt="SQLite3" />
   <img src="https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat&logo=Docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Jenkins-CI%2FCD-%232C5263.svg?style=flat&logo=jenkins&logoColor=white" alt="Jenkins" />
+  <img src="https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?style=flat&logo=github-actions&logoColor=white" alt="GitHub Actions" />
   <a href="https://github.com/DarkKaiser/rss-feed-server/blob/main/LICENSE">
     <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-yellow.svg" />
   </a>
@@ -31,7 +31,7 @@
 - **RSS 피드 대시보드 및 표준 RSS 2.0 서빙**
   - `GET /`에서 전체 구독 채널 현황·최신 글 시각·원클릭 복사·실시간 미리보기·OPML 내보내기·다크/라이트 테마 전환을 지원하는 **반응형 웹 대시보드**(`//go:embed` 내장) 제공.
   - `GET /{id}` 및 `GET /{id}.xml`(대소문자 무관)로 `application/rss+xml; charset=UTF-8` 응답과 `Cache-Control: public, max-age=60` 헤더 제공(`[게시판명] 제목` 포맷, 순수 텍스트 `<br/>` 자동 보정, `<img>` 인라인 `style` 일괄 제거).
-  - 8단계 Echo 미들웨어(민감정보 마스킹 로깅, 패닉 복구, Request ID, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 128KB Body Limit) 적용.
+  - 8단계 Echo 미들웨어(Request ID, 패닉 복구, 보안 헤더/HSTS, 읽기 전용 CORS `GET`/`HEAD`/`OPTIONS`, Server 헤더 제거, IP당 20 req/s·버스트 40 Rate Limit, 민감정보 마스킹 로깅, 128KB Body Limit) 적용.
 - **오류 관측 및 외부 알림 연동 (`notify-server`)**
   - 크롤링 장애, DOM 구조 변경, DB·서버 내부 오류 발생 시 사이트·채널 컨텍스트가 포함된 에러 알림을 비동기로 전송.
 
@@ -73,7 +73,7 @@ flowchart LR
 | [docs/architecture.md](docs/architecture.md) | 전체 아키텍처, 디렉토리 구조, 생명주기, 7단계 Fetcher / 8단계 API 미들웨어, 도메인 에러·DB 설계 |
 | [docs/configuration.md](docs/configuration.md) | `rss-feed-server.json` 전체 스키마, `RSSFEED_` 환경 변수 오버라이드, 검증 규칙, 6필드 Cron 가이드 |
 | [docs/providers.md](docs/providers.md) | `NaverCafe`·`YeosuCityHall`·`SsangbongElementarySchool` 동작 상세, 공통 유틸리티 및 신규 Provider 개발 가이드 |
-| [docs/deployment.md](docs/deployment.md) | 로컬 실행/테스트, Docker 멀티스테이지 빌드, SSL/TLS·리버스 프록시 연동, Jenkins CI/CD 파이프라인 |
+| [docs/deployment.md](docs/deployment.md) | 로컬 실행/테스트, Docker 멀티스테이지 빌드, SSL/TLS·리버스 프록시 연동, GitHub Actions CI/CD 파이프라인 |
 | [docs/swagger.yaml](docs/swagger.yaml) | Swaggo 자동 생성 OpenAPI(Swagger 2.0) 명세 ([swagger.json](docs/swagger.json)) |
 
 ## 🗄 데이터베이스 스키마
@@ -126,7 +126,7 @@ erDiagram
 | **Crawling & Parsing** | GoQuery (`PuerkitoBio/goquery`), Cron v3 (`robfig/cron/v3`) |
 | **Database** | SQLite3 (`mattn/go-sqlite3`, CGO) |
 | **API Docs & Logging** | Swaggo (`swaggo/swag`, `echo-swagger`), `notify-server/pkg/log` & `pkg/notify` |
-| **Infra & CI/CD** | Docker (Multi-Stage), Nginx Proxy Manager (Let's Encrypt), Jenkins |
+| **Infra & CI/CD** | Docker (Multi-Stage), Nginx Proxy Manager (Let's Encrypt), GitHub Actions (GHCR + SSH) |
 
 ## 🚀 빠른 시작
 
@@ -149,7 +149,7 @@ RSSFEED_WS__LISTEN_PORT=8080 go run ./cmd/rss-feed-server
 
 ### Docker 빌드 및 실행
 
-> Docker 프로덕션 빌드는 `secrets` 서브모듈(`secrets/rss-feed-server.운영.json`, `secrets/CA/...`)을 포함하므로 먼저 `git submodule update --init --recursive`가 필요합니다.
+> 컨테이너 실행 시 호스트 볼륨(`/usr/local/docker/rss-feed-server/rss-feed-server.json`)에 운영 설정 파일이 미리 배치되어 있어야 합니다(공개 중간 CA 인증서는 저장소 `certs/`에 포함되어 있어 이미지 빌드 시 `secrets` 서브모듈이 필요하지 않습니다).
 
 ```bash
 # 이미지 빌드
@@ -171,7 +171,7 @@ docker run -d --name rss-feed-server \
   darkkaiser/rss-feed-server:latest
 ```
 
-SSL/TLS 인증서 연동, 리버스 프록시 구성 및 Jenkins 파이프라인 상세는 [docs/deployment.md](docs/deployment.md)를 참고하세요.
+SSL/TLS 인증서 연동, 리버스 프록시 구성 및 GitHub Actions 파이프라인 상세는 [docs/deployment.md](docs/deployment.md)를 참고하세요.
 
 ## 📖 API 엔드포인트
 
@@ -181,6 +181,7 @@ SSL/TLS 인증서 연동, 리버스 프록시 구성 및 Jenkins 파이프라인
 | :---: | :--- | :--- | :--- |
 | `GET` | `/` | `text/html; charset=UTF-8` | 등록된 전체 RSS 피드 현황 대시보드 (`https://rss.darkkaiser.com/`) |
 | `GET` | `/{id}` 또는 `/{id}.xml` | `application/rss+xml; charset=UTF-8` | 개별 채널의 RSS 2.0 XML 피드 (`Cache-Control: public, max-age=60`) |
+| `GET` | `/healthz` | `text/plain; charset=UTF-8` | 컨테이너·로드밸런서 생존 확인용 경량 헬스체크 (`ok` 반환) |
 | `GET` | `/swagger/index.html` | `text/html` | Swagger UI 인터랙티브 API 문서 (`https://rss.darkkaiser.com/swagger/index.html`) |
 
 ### RSS 피드 구독 예시 (기본 설정 기준)

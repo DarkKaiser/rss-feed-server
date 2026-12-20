@@ -35,6 +35,15 @@ func (m *MockFeedRepo) GetArticles(ctx context.Context, providerID string, board
 	return res, args.Error(1)
 }
 
+func (m *MockFeedRepo) GetLatestArticleDates(ctx context.Context) (map[string]time.Time, error) {
+	args := m.Called(ctx)
+	var res map[string]time.Time
+	if v := args.Get(0); v != nil {
+		res = v.(map[string]time.Time)
+	}
+	return res, args.Error(1)
+}
+
 func (m *MockFeedRepo) GetCrawlingCursor(ctx context.Context, providerID, boardID string) (string, time.Time, error) {
 	args := m.Called(ctx, providerID, boardID)
 	return args.String(0), args.Get(1).(time.Time), args.Error(2)
@@ -241,15 +250,19 @@ func TestHandler_ViewSummary(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c := e.NewContext(req, rec)
 
-		h := New(&config.RSSFeedConfig{}, new(MockFeedRepo), nil)
+		mockRepo := new(MockFeedRepo)
+		mockRepo.On("GetLatestArticleDates", mock.Anything).Return(map[string]time.Time{}, nil)
+
+		h := New(&config.RSSFeedConfig{}, mockRepo, nil)
 		err := h.ViewSummary(c)
 
 		assert.NoError(t, err)
 		assert.Equal(t, http.StatusOK, rec.Code)
 		assert.Contains(t, rec.Body.String(), "rendered")
+		mockRepo.AssertExpectations(t)
 	})
 
-	t.Run("공급자별 최신 글 시각을 조회하고 개별 실패 시에도 렌더링을 유지한다", func(t *testing.T) {
+	t.Run("공급자별 최신 글 시각을 일괄 조회하고 조회 실패 시에도 렌더링을 유지한다", func(t *testing.T) {
 		e := echo.New()
 		renderer := &dummyTemplateRenderer{}
 		e.Renderer = renderer
@@ -267,8 +280,7 @@ func TestHandler_ViewSummary(t *testing.T) {
 
 		latestTime := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 		mockRepo := new(MockFeedRepo)
-		mockRepo.On("GetCrawlingCursor", mock.Anything, "p1", "").Return("10", latestTime, nil)
-		mockRepo.On("GetCrawlingCursor", mock.Anything, "p2", "").Return("", time.Time{}, errors.New("db error"))
+		mockRepo.On("GetLatestArticleDates", mock.Anything).Return(map[string]time.Time{"p1": latestTime}, nil).Once()
 
 		h := New(cfg, mockRepo, nil)
 		err := h.ViewSummary(c)
@@ -280,8 +292,33 @@ func TestHandler_ViewSummary(t *testing.T) {
 		assert.Equal(t, latestTime, latestDates["p1"])
 		_, hasP2 := latestDates["p2"]
 		assert.False(t, hasP2)
+
+		// 일괄 조회 에러 시에도 빈 맵으로 렌더링이 유지되어야 한다.
+		mockRepoErr := new(MockFeedRepo)
+		mockRepoErr.On("GetLatestArticleDates", mock.Anything).Return((map[string]time.Time)(nil), errors.New("db error")).Once()
+		hErr := New(cfg, mockRepoErr, nil)
+		recErr := httptest.NewRecorder()
+		cErr := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), recErr)
+		assert.NoError(t, hErr.ViewSummary(cErr))
+		assert.Equal(t, http.StatusOK, recErr.Code)
+
 		mockRepo.AssertExpectations(t)
+		mockRepoErr.AssertExpectations(t)
 	})
+}
+
+func TestHandler_HealthCheck(t *testing.T) {
+	e := echo.New()
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	rec := httptest.NewRecorder()
+	c := e.NewContext(req, rec)
+
+	h := New(&config.RSSFeedConfig{}, new(MockFeedRepo), nil)
+	err := h.HealthCheck(c)
+
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "ok", rec.Body.String())
 }
 
 func TestHandler_GetFeed(t *testing.T) {

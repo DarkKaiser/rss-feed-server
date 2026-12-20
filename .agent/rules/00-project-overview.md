@@ -13,7 +13,7 @@ trigger: always_on
 - **저장소**: SQLite3 (`mattn/go-sqlite3`, CGO 필수, WAL 모드)
 - **설정·검증**: `knadh/koanf/v2` (`코드 기본값 → rss-feed-server.json → RSSFEED_ 환경 변수`), `go-playground/validator/v10`
 - **문서·로깅·알림**: Swaggo (`swaggo/swag`, `echo-swagger`), `github.com/darkkaiser/notify-server` (`pkg/log`, `pkg/notify`)
-- **배포/CI**: Docker (Multi-Stage, `Dockerfile`), `Jenkinsfile`
+- **배포/CI**: Docker (3단계 Multi-Stage, `Dockerfile`), GitHub Actions + GHCR + SSH (`.github/workflows/deploy.yml`)
 
 ## 핵심 디렉토리
 - `cmd/rss-feed-server/`: 엔트리포인트(`main.go`), Swagger 전역 어노테이션, Graceful Shutdown(30초)
@@ -38,7 +38,7 @@ trigger: always_on
 - **Swagger 명세 재생성**:
   `swag init -g cmd/rss-feed-server/main.go`
 - **Docker 빌드**:
-  `docker build -t darkkaiser/rss-feed-server:latest .` *(빌드 전 `secrets` 서브모듈 초기화 필요)*
+  `docker build -t darkkaiser/rss-feed-server:latest .` *(컨테이너 실행 시 호스트 볼륨에 운영 `rss-feed-server.json` 배치 필요)*
 
 ## 민감 설정 디렉토리
-- `secrets/`: 운영 설정 파일(`secrets/rss-feed-server.운영.json`) 및 사설 CA 인증서(`secrets/CA/`)가 배치된 별도 Git 서브모듈입니다.
+- `secrets/`: 운영 설정 파일(`secrets/rss-feed-server.운영.json`)이 배치된 별도 Git 서브모듈입니다. (공개 중간 CA 인증서는 메인 저장소 `certs/`에 포함됨)

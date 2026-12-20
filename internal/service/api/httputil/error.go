@@ -1,6 +1,8 @@
 package httputil
 
 import (
+	"context"
+	"errors"
 	"net/http"
 
 	applog "github.com/darkkaiser/notify-server/pkg/log"
@@ -16,6 +18,18 @@ const component = "api.error_handler"
 // 모든 HTTP 에러를 가로채서 표준 ErrorResponse JSON 형식으로 변환하여 반환합니다.
 // 에러 발생 시 적절한 로그 레벨(Error/Warn)로 상세 정보를 기록합니다.
 func ErrorHandler(err error, c echo.Context) {
+	// 클라이언트가 연결을 먼저 끊은 경우(context.Canceled)는 서버 오류가 아니므로
+	// 5xx 에러 로그를 남기지 않고 조용히 종료합니다.
+	if errors.Is(err, context.Canceled) {
+		applog.WithComponentAndFields(component, applog.Fields{
+			"path":       c.Request().URL.Path,
+			"method":     c.Request().Method,
+			"remote_ip":  c.RealIP(),
+			"request_id": c.Response().Header().Get(echo.HeaderXRequestID),
+		}).Debug("클라이언트 연결 취소로 요청 처리 중단")
+		return
+	}
+
 	code := http.StatusInternalServerError
 	message := "내부 서버 오류가 발생했습니다"
 
@@ -27,6 +41,9 @@ func ErrorHandler(err error, c echo.Context) {
 		} else if resp, ok := he.Message.(response.ErrorResponse); ok {
 			message = resp.Message
 		}
+	} else if errors.Is(err, context.DeadlineExceeded) {
+		code = http.StatusGatewayTimeout
+		message = "요청 처리 시간이 초과되었습니다"
 	}
 
 	// 404 에러는 사용자 친화적인 한국어 메시지로 통일

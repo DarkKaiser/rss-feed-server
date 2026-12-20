@@ -355,3 +355,74 @@ func TestParseCreatedDate(t *testing.T) {
 		assert.True(t, parsed.IsZero())
 	})
 }
+
+func TestStore_GetLatestArticleDates(t *testing.T) {
+	t.Parallel()
+	db, store := setupTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+
+	err := store.SyncProviders(ctx, []*config.ProviderConfig{
+		{
+			ID:   "p_1",
+			Site: "naver",
+			Config: &config.ProviderDetailConfig{
+				ID:   "n1",
+				Name: "N1",
+				URL:  "u1",
+				Boards: []*config.BoardConfig{
+					{ID: "b_1", Name: "B1"},
+					{ID: "b_2", Name: "B2"},
+				},
+			},
+		},
+		{
+			ID:   "p_2",
+			Site: "yeosu",
+			Config: &config.ProviderDetailConfig{
+				ID:   "y1",
+				Name: "Y1",
+				URL:  "u2",
+				Boards: []*config.BoardConfig{
+					{ID: "b_1", Name: "B1"},
+				},
+			},
+		},
+		{
+			ID:   "p_empty",
+			Site: "school",
+			Config: &config.ProviderDetailConfig{
+				ID:   "s1",
+				Name: "S1",
+				URL:  "u3",
+				Boards: []*config.BoardConfig{
+					{ID: "b_1", Name: "B1"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	t1 := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 3, 15, 18, 30, 0, 0, time.UTC)
+	t3 := time.Date(2026, 3, 12, 12, 0, 0, 0, time.UTC)
+
+	_, err = store.SaveArticles(ctx, "p_1", []*feed.Article{
+		{BoardID: "b_1", ArticleID: "1", Title: "Old", Link: "l1", CreatedAt: t1},
+		{BoardID: "b_2", ArticleID: "2", Title: "New", Link: "l2", CreatedAt: t2},
+	})
+	require.NoError(t, err)
+
+	_, err = store.SaveArticles(ctx, "p_2", []*feed.Article{
+		{BoardID: "b_1", ArticleID: "10", Title: "Mid", Link: "l3", CreatedAt: t3},
+	})
+	require.NoError(t, err)
+
+	latestDates, err := store.GetLatestArticleDates(ctx)
+	require.NoError(t, err)
+
+	assert.Equal(t, t2.Local(), latestDates["p_1"])
+	assert.Equal(t, t3.Local(), latestDates["p_2"])
+	_, hasEmpty := latestDates["p_empty"]
+	assert.False(t, hasEmpty, "게시글이 없는 공급자는 맵에 포함되지 않아야 합니다")
+}

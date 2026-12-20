@@ -30,6 +30,10 @@ func (m *mockFeedRepository) GetArticles(ctx context.Context, _ string, _ []stri
 	return nil, nil
 }
 
+func (m *mockFeedRepository) GetLatestArticleDates(_ context.Context) (map[string]time.Time, error) {
+	return map[string]time.Time{}, nil
+}
+
 func (m *mockFeedRepository) GetCrawlingCursor(ctx context.Context, _ string, _ string) (string, time.Time, error) {
 	return "", time.Time{}, nil
 }
@@ -288,7 +292,7 @@ func TestService_waitForShutdown_ServerDiesFirst(t *testing.T) {
 
 		done := make(chan struct{})
 		go func() {
-			svc.waitForShutdown(ctx, e, httpServerDone)
+			svc.waitForShutdown(ctx, e, httpServerDone, nil)
 			close(done)
 		}()
 
@@ -323,7 +327,7 @@ func TestService_waitForShutdown_GracefulShutdown(t *testing.T) {
 		// e.Shutdown(ctx)가 트리거된 시점을 알기 위해 임의의 신호를 보내주도록 설정.
 		// Echo.Shutdown 은 현재 구동 중인 서버가 없더라도 즉시 에러 없이 리턴됨.
 		go func() {
-			svc.waitForShutdown(ctx, e, httpServerDone)
+			svc.waitForShutdown(ctx, e, httpServerDone, nil)
 			close(done)
 		}()
 

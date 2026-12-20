@@ -188,10 +188,11 @@ type SchedulerConfig struct {
 
 // WSConfig 웹 서비스의 포트 및 TLS(HTTPS) 보안 설정을 정의하는 구조체
 type WSConfig struct {
-	TLSServer   bool   `json:"tls_server"`
-	TLSCertFile string `json:"tls_cert_file" validate:"required_if=TLSServer true,omitempty,file"`
-	TLSKeyFile  string `json:"tls_key_file" validate:"required_if=TLSServer true,omitempty,file"`
-	ListenPort  int    `json:"listen_port" validate:"min=1,max=65535"`
+	TLSServer      bool     `json:"tls_server"`
+	TLSCertFile    string   `json:"tls_cert_file" validate:"required_if=TLSServer true,omitempty,file"`
+	TLSKeyFile     string   `json:"tls_key_file" validate:"required_if=TLSServer true,omitempty,file"`
+	ListenPort     int      `json:"listen_port" validate:"min=1,max=65535"`
+	TrustedProxies []string `json:"trusted_proxies"`
 }
 
 func (c *WSConfig) validate(v *validator.Validate) error {

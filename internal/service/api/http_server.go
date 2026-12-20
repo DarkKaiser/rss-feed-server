@@ -1,7 +1,9 @@
 package api
 
 import (
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	applog "github.com/darkkaiser/notify-server/pkg/log"
@@ -62,6 +64,10 @@ type ServerConfig struct {
 	// - 운영 환경: ["https://example.com"]과 같이 신뢰할 수 있는 특정 도메인만 명시해야 합니다.
 	// 무분별한 허용은 악의적인 웹사이트가 사용자의 브라우저를 통해 API를 호출하는 보안 위협을 초래할 수 있습니다.
 	AllowOrigins []string
+
+	// TrustedProxies X-Forwarded-For 헤더를 신뢰할 리버스 프록시 IP 또는 CIDR 목록입니다.
+	// 비어 있으면 프록시 헤더를 신뢰하지 않고 직접 연결 IP(RemoteAddr)만 사용합니다.
+	TrustedProxies []string
 }
 
 // NewEchoServer 설정된 미들웨어를 포함한 Echo 인스턴스를 생성합니다.
@@ -127,16 +133,17 @@ func NewEchoServer(cfg ServerConfig) *echo.Echo {
 	// 전역 HTTP 에러 핸들러 설정
 	e.HTTPErrorHandler = httputil.ErrorHandler
 
+	// 신뢰할 수 있는 프록시 대역 외의 X-Forwarded-For 헤더 스푸핑을 방지합니다.
+	e.IPExtractor = buildIPExtractor(cfg.TrustedProxies)
+
 	// 미들웨어 적용 (권장 순서)
 
-	// 1. HTTP 로깅 (가장 바깥쪽에서 모든 요청/응답 기록, Panic 포함)
-	e.Use(appmiddleware.HTTPLogger())
+	// 1. Request ID (모든 미들웨어·로거에서 request_id를 참조할 수 있도록 최상단에 배치)
+	e.Use(middleware.RequestID())
 	// 2. Panic 복구
 	e.Use(appmiddleware.PanicRecovery())
-	// 3. Request ID
-	e.Use(middleware.RequestID())
-	// 4. 보안 헤더 (XSS Protection 등)
-	// 가장 먼저 적용하여 에러 응답(429, 503 등)을 포함한 모든 응답에 보안 헤더가 추가되도록 합니다.
+	// 3. 보안 헤더 (XSS Protection 등)
+	// 429, 503 등 에러 응답을 포함한 모든 응답에 보안 헤더가 추가되도록 RateLimit보다 상위에 위치합니다.
 	if cfg.EnableHSTS {
 		// HSTS 활성화 (1년, 서브도메인 포함)
 		e.Use(middleware.SecureWithConfig(middleware.SecureConfig{
@@ -150,14 +157,14 @@ func NewEchoServer(cfg ServerConfig) *echo.Echo {
 		// 기본 보안 헤더 (HSTS 제외)
 		e.Use(middleware.Secure())
 	}
-	// 5. CORS 설정
+	// 4. CORS 설정
 	// 보안 헤더와 마찬가지로 모든 응답에 적용되어야 하므로 상위에 위치합니다.
 	// RSS 피드 서버는 읽기 전용 서비스이므로 안전한 읽기 메서드(GET, HEAD, OPTIONS)만 허용합니다.
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins: cfg.AllowOrigins,
 		AllowMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions},
 	}))
-	// 6. Server 헤더 제거 (보안 강화)
+	// 5. Server 헤더 제거 (보안 강화)
 	// 공격자에게 서버 스택 정보(Go/Echo 버전 등)를 노출하지 않도록 합니다.
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
@@ -165,8 +172,10 @@ func NewEchoServer(cfg ServerConfig) *echo.Echo {
 			return next(c)
 		}
 	})
-	// 7. Rate Limiting
+	// 6. Rate Limiting (HTTPLogger 이전에 배치해 429 폭주 시 중복 로그 생성을 방지)
 	e.Use(appmiddleware.RateLimit(defaultRateLimitPerSecond, defaultRateLimitBurst))
+	// 7. HTTP 로깅
+	e.Use(appmiddleware.HTTPLogger())
 	// 8. Body Limit
 	e.Use(middleware.BodyLimit(defaultMaxBodySize))
 
@@ -174,4 +183,44 @@ func NewEchoServer(cfg ServerConfig) *echo.Echo {
 	e.Renderer = views.NewRenderer()
 
 	return e
+}
+
+// buildIPExtractor TrustedProxies 설정에 따라 안전한 IPExtractor를 생성합니다.
+// 신뢰 프록시가 없으면 프록시 헤더를 신뢰하지 않고 소켓 RemoteAddr만 사용합니다.
+func buildIPExtractor(trustedProxies []string) echo.IPExtractor {
+	if len(trustedProxies) == 0 {
+		return echo.ExtractIPDirect()
+	}
+
+	opts := make([]echo.TrustOption, 0, len(trustedProxies))
+	for _, raw := range trustedProxies {
+		entry := strings.TrimSpace(raw)
+		if entry == "" {
+			continue
+		}
+
+		if _, ipNet, err := net.ParseCIDR(entry); err == nil {
+			opts = append(opts, echo.TrustIPRange(ipNet))
+			continue
+		}
+
+		if ip := net.ParseIP(entry); ip != nil {
+			bits := 32
+			if ip.To4() == nil {
+				bits = 128
+			}
+			opts = append(opts, echo.TrustIPRange(&net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)}))
+			continue
+		}
+
+		applog.WithComponentAndFields("api.server", applog.Fields{
+			"trusted_proxy": entry,
+		}).Warn("유효하지 않은 trusted_proxies 항목이 무시되었습니다")
+	}
+
+	if len(opts) == 0 {
+		return echo.ExtractIPDirect()
+	}
+
+	return echo.ExtractIPFromXFFHeader(opts...)
 }

@@ -50,6 +50,9 @@ type Repository interface {
 	// GetArticles 지정한 providerID와 boardIDs에 해당하는 게시글을 최신 작성일시 순으로 최대 제한 개수(limit)만큼 반환합니다.
 	GetArticles(ctx context.Context, providerID string, boardIDs []string, limit uint) ([]*Article, error)
 
+	// GetLatestArticleDates 모든 공급자(providerID)별 가장 최신 게시글 작성일시를 단일 쿼리로 일괄 조회합니다.
+	GetLatestArticleDates(ctx context.Context) (map[string]time.Time, error)
+
 	// GetCrawlingCursor 지정된 사이트(providerID)의 게시판(boardID)에서 이전에 수집한 가장 최신 게시글의 ID와 작성일시를 조회합니다.
 	// 만약 boardID가 빈 문자열("")인 경우, 게시판을 구분하지 않고 해당 사이트 전체에서 가장 최신 게시글 정보를 반환합니다.
 	GetCrawlingCursor(ctx context.Context, providerID, boardID string) (string, time.Time, error)

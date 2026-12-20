@@ -98,6 +98,19 @@ paths:
       summary: 개별 RSS 피드 조회
       tags:
       - RSS
+  /healthz:
+    get:
+      description: 컨테이너 및 로드밸런서의 생존 여부(Liveness) 확인을 위한 경량 헬스체크 엔드포인트입니다.
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: string
+      summary: 서버 헬스체크
+      tags:
+      - System
 schemes:
 - https
 - http

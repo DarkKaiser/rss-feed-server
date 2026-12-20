@@ -124,6 +124,10 @@ func (m *mockRepository) GetArticles(ctx context.Context, providerID string, boa
 	return m.getArticlesFn(ctx, providerID, boardIDs, limit)
 }
 
+func (m *mockRepository) GetLatestArticleDates(_ context.Context) (map[string]time.Time, error) {
+	return map[string]time.Time{}, nil
+}
+
 func (m *mockRepository) GetCrawlingCursor(ctx context.Context, providerID, boardID string) (string, time.Time, error) {
 	return m.getLatestCrawledInfoFn(ctx, providerID, boardID)
 }

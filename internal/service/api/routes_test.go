@@ -39,6 +39,10 @@ func TestRegisterRoutes(t *testing.T) {
 	e := echo.New()
 	RegisterRoutes(e, newTestRSSHandler())
 
+	t.Run("헬스체크 라우트가 등록된다 (GET /healthz)", func(t *testing.T) {
+		assert.True(t, routeExists(e, http.MethodGet, "/healthz"), "GET /healthz 라우트가 존재해야 한다")
+	})
+
 	t.Run("RSS 피드 요약 라우트가 등록된다 (GET /)", func(t *testing.T) {
 		assert.True(t, routeExists(e, http.MethodGet, "/"), "GET / 라우트가 존재해야 한다")
 	})
@@ -51,10 +55,10 @@ func TestRegisterRoutes(t *testing.T) {
 		assert.True(t, routeExists(e, http.MethodGet, "/swagger/*"), "GET /swagger/* 라우트가 존재해야 한다")
 	})
 
-	t.Run("RSS(2) + Swagger(1) 이상의 라우트가 등록된다", func(t *testing.T) {
-		// Swagger는 내부적으로 추가 라우트를 등록할 수 있으므로 최소 3개를 보장한다.
-		require.GreaterOrEqual(t, len(e.Routes()), 3,
-			"RegisterRoutes는 최소 3개의 라우트를 등록해야 한다")
+	t.Run("RSS(2) + 헬스체크(1) + Swagger(1) 이상의 라우트가 등록된다", func(t *testing.T) {
+		// Swagger는 내부적으로 추가 라우트를 등록할 수 있으므로 최소 4개를 보장한다.
+		require.GreaterOrEqual(t, len(e.Routes()), 4,
+			"RegisterRoutes는 최소 4개의 라우트를 등록해야 한다")
 	})
 }
 
@@ -65,6 +69,10 @@ func TestRegisterRoutes(t *testing.T) {
 func TestRegisterRSSRoutes(t *testing.T) {
 	e := echo.New()
 	registerRSSRoutes(e, newTestRSSHandler())
+
+	t.Run("GET /healthz 라우트가 등록된다", func(t *testing.T) {
+		assert.True(t, routeExists(e, http.MethodGet, "/healthz"))
+	})
 
 	t.Run("GET / 라우트가 등록된다", func(t *testing.T) {
 		assert.True(t, routeExists(e, http.MethodGet, "/"))
@@ -79,8 +87,8 @@ func TestRegisterRSSRoutes(t *testing.T) {
 			"registerRSSRoutes는 Swagger 라우트를 등록하면 안 된다")
 	})
 
-	t.Run("정확히 RSS 라우트 2개만 등록된다", func(t *testing.T) {
-		assert.Len(t, e.Routes(), 2, "RSS 라우트는 정확히 2개여야 한다")
+	t.Run("정확히 RSS/헬스체크 라우트 3개만 등록된다", func(t *testing.T) {
+		assert.Len(t, e.Routes(), 3, "RSS 라우트는 정확히 3개여야 한다")
 	})
 }
 

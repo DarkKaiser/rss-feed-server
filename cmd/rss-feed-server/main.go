@@ -158,14 +158,7 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 		db, err = sqlite.Open(context.Background(), fmt.Sprintf("./%s.db?_fk=1&_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate", config.AppName))
 		if err != nil {
 			m := "SQLite 데이터베이스 초기화 중 치명적인 오류가 발생했습니다"
-
-			if notifyClient != nil {
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-
-				notifyClient.NotifyError(ctx, fmt.Sprintf("%s\r\n\r\n%s", m, err))
-			}
-
+			notifyStartupError(notifyClient, m, err)
 			return fmt.Errorf("%s: %w", m, err)
 		}
 	}
@@ -177,9 +170,7 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 				"error": err,
 			}).Error(m)
 
-			if notifyClient != nil {
-				notifyClient.NotifyError(context.Background(), fmt.Sprintf("%s\r\n\r\n%s", m, err))
-			}
+			notifyStartupError(notifyClient, m, err)
 		}
 	}(db)
 
@@ -187,47 +178,28 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 	store, err := sqlite.New(db)
 	if err != nil {
 		m := "RSS 피드 저장소 객체 생성 중 치명적인 오류가 발생했습니다"
-
-		if notifyClient != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-
-			notifyClient.NotifyError(ctx, fmt.Sprintf("%s\r\n\r\n%s", m, err))
-		}
-
+		notifyStartupError(notifyClient, m, err)
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
 	// 10. RSS Feed Store 스키마 마이그레이션
 	if err := store.Initialize(context.Background()); err != nil {
 		m := "RSS 피드 저장소 스키마 생성 중 치명적인 오류가 발생했습니다"
-
-		if notifyClient != nil {
-			notifyClient.NotifyError(context.Background(), fmt.Sprintf("%s\r\n\r\n%s", m, err))
-		}
-
+		notifyStartupError(notifyClient, m, err)
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
 	// 11. RSS Feed Provider 설정 데이터 동기화
 	if err := store.SyncProviders(context.Background(), appConfig.RSSFeed.Providers); err != nil {
 		m := "RSS 피드 마스터 정보 동기화 중 치명적인 오류가 발생했습니다"
-
-		if notifyClient != nil {
-			notifyClient.NotifyError(context.Background(), fmt.Sprintf("%s\r\n\r\n%s", m, err))
-		}
-
+		notifyStartupError(notifyClient, m, err)
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
 	// 12. RSS Feed 보관 기한 만료 데이터 정리
 	if err := store.PurgeOldArticles(context.Background(), appConfig.RSSFeed.Providers); err != nil {
 		m := "RSS 피드 만료 데이터 정리 중 치명적인 오류가 발생했습니다"
-
-		if notifyClient != nil {
-			notifyClient.NotifyError(context.Background(), fmt.Sprintf("%s\r\n\r\n%s", m, err))
-		}
-
+		notifyStartupError(notifyClient, m, err)
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
@@ -236,24 +208,21 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 	// 대량 삭제 작업 직후에 실행합니다.
 	if err := store.Vacuum(context.Background()); err != nil {
 		m := "RSS 피드 저장소 공간 회수 및 최적화(VACUUM) 중 치명적인 오류가 발생했습니다"
-
-		if notifyClient != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-
-			notifyClient.NotifyError(ctx, fmt.Sprintf("%s\r\n\r\n%s", m, err))
-		}
-
+		notifyStartupError(notifyClient, m, err)
 		return fmt.Errorf("%s: %w", m, err)
 	}
 
 	// 14. 서비스 객체 생성 및 연결
+	fatalErrC := make(chan error, 1)
 	var services []service.Service
 	if testServices != nil {
 		services = testServices
 	} else {
+		apiSvc := api.NewService(appConfig, store, notifyClient)
+		apiSvc.SetFatalErrorChannel(fatalErrC)
+
 		services = []service.Service{
-			api.NewService(appConfig, store, notifyClient),
+			apiSvc,
 			crawl.NewService(&appConfig.RSSFeed, store, notifyClient),
 		}
 	}
@@ -291,11 +260,19 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 	applog.WithComponent(component).Info("RSS Feed Server 초기화가 성공적으로 완료되었습니다 (Ready to Serve)")
 
 	// 18. 메인 루프 대기
-	// 종료 신호가 들어올 때까지 메인 고루틴을 블로킹 상태로 유지합니다.
-	sig := <-termC
-	applog.WithComponentAndFields(component, applog.Fields{
-		"signal": sig,
-	}).Info("종료 신호(Signal)를 수신했습니다. Graceful Shutdown 프로세스를 시작합니다")
+	// 종료 신호 또는 핵심 서비스의 치명적 오류를 수신할 때까지 메인 고루틴을 대기합니다.
+	var fatalErr error
+	select {
+	case sig := <-termC:
+		applog.WithComponentAndFields(component, applog.Fields{
+			"signal": sig,
+		}).Info("종료 신호(Signal)를 수신했습니다. Graceful Shutdown 프로세스를 시작합니다")
+
+	case fatalErr = <-fatalErrC:
+		applog.WithComponentAndFields(component, applog.Fields{
+			"error": fatalErr,
+		}).Error("핵심 서비스가 예기치 않게 종료되어 프로세스를 종료합니다")
+	}
 
 	// 19. 서비스 종료 전파
 	// 취소 함수(serviceStopCancel)를 호출하여 `serviceStopCtx`를 대기하고 있는 모든 하위 서비스에 종료를 알립니다.
@@ -325,5 +302,16 @@ func run(testDB *sql.DB, testServices []service.Service, testTermC <-chan os.Sig
 		return fmt.Errorf("종료 제한 시간(%v)을 초과하여 프로세스를 강제 종료합니다", shutdownTimeout)
 	}
 
-	return nil
+	return fatalErr
+}
+
+// notifyStartupError 초기화/종료 단계 오류 발생 시 5초 타임아웃으로 관리자 알림을 발송합니다.
+func notifyStartupError(notifyClient *notify.Client, message string, err error) {
+	if notifyClient == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	notifyClient.NotifyError(ctx, fmt.Sprintf("%s\r\n\r\n%s", message, err))
 }

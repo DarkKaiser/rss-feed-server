@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -248,6 +249,38 @@ func TestErrorHandler_Comprehensive(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestErrorHandler_ContextErrors(t *testing.T) {
+	var buf bytes.Buffer
+	setupTestLogger(&buf)
+	defer restoreLogger()
+
+	t.Run("context.Canceled는 5xx 로그나 응답을 작성하지 않고 종료한다", func(t *testing.T) {
+		buf.Reset()
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/test", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+
+		ErrorHandler(context.Canceled, c)
+
+		assert.Empty(t, rec.Body.String())
+		assert.NotContains(t, buf.String(), "HTTP 5xx")
+	})
+
+	t.Run("context.DeadlineExceeded는 504 Gateway Timeout JSON으로 응답한다", func(t *testing.T) {
+		buf.Reset()
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/test", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+
+		ErrorHandler(context.DeadlineExceeded, c)
+
+		assert.Equal(t, http.StatusGatewayTimeout, rec.Code)
+		assert.JSONEq(t, `{"result_code":504,"message":"요청 처리 시간이 초과되었습니다"}`, rec.Body.String())
+	})
 }
 
 // setupTestLogger는 테스트를 위해 로거 출력을 버퍼로 변경합니다.

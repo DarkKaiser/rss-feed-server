@@ -13,10 +13,10 @@ trigger: always_on
 - 다음 변경은 반드시 **사전 승인**을 받은 뒤 진행합니다:
   - 새 외부 Go 모듈 추가 또는 주요 버전 업그레이드 (`go.mod`)
   - SQLite 테이블·컬럼·인덱스 스키마 변경 (`internal/store/sqlite/`)
-  - `Dockerfile` 또는 `Jenkinsfile`의 배포·컨테이너 실행 구성 변경
+  - `Dockerfile` 또는 `.github/workflows/deploy.yml`의 배포·컨테이너 실행 구성 변경
 
 ## 민감정보 보호 (절대 금지)
-- `secrets/` 하위 파일, 운영용 `rss-feed-server.json`, `.env`, `Jenkinsfile` 등에 포함된 실제 민감 값(API 키, 텔레그램 토큰, 비밀번호, 인증서 내용, 비공개 내부 IP 등)을 응답·코드·문서·로그에 절대 출력하거나 하드코딩하지 않습니다.
+- `secrets/` 하위 파일, 운영용 `rss-feed-server.json`, `.env`, `.github/workflows/deploy.yml` 등에 포함된 실제 민감 값(API 키, 텔레그램 토큰, 비밀번호, 인증서 내용, 비공개 내부 IP 등)을 응답·코드·문서·로그에 절대 출력하거나 하드코딩하지 않습니다.
 - 민감 설정을 언급할 때는 반드시 **상대 경로와 키 이름**만 참조합니다.
 
 ## 자동 생성 파일 수동 편집 금지

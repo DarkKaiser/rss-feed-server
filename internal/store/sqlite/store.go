@@ -583,6 +583,52 @@ func (s *Store) GetArticles(ctx context.Context, providerID string, boardIDs []s
 	return articles, nil
 }
 
+// GetLatestArticleDates 모든 공급자(providerID)별 가장 최신 게시글 작성일시를 단일 쿼리로 일괄 조회합니다.
+func (s *Store) GetLatestArticleDates(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT p_id
+		     , MAX(created_date) AS latest_created_date
+		  FROM rss_provider_article
+		 GROUP BY p_id
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("공급자별 최신 게시글 일시 조회(GetLatestArticleDates) 쿼리 실행 실패: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[string]time.Time)
+	for rows.Next() {
+		var providerID string
+		var rawLatestDate sql.NullString
+
+		if err := rows.Scan(&providerID, &rawLatestDate); err != nil {
+			return nil, fmt.Errorf("공급자별 최신 게시글 일시 조회(GetLatestArticleDates) 결과 행 스캔 실패: %w", err)
+		}
+
+		if !rawLatestDate.Valid || rawLatestDate.String == "" {
+			continue
+		}
+
+		parsed, parseErr := parseCreatedDate(rawLatestDate.String)
+		if parseErr != nil {
+			applog.WithComponentAndFields(component, applog.Fields{
+				"provider_id":      providerID,
+				"raw_created_date": rawLatestDate.String,
+				"error":            parseErr.Error(),
+			}).Warn("공급자 최신 작성일시(created_date) 파싱 실패: 해당 항목을 건너뜁니다")
+			continue
+		}
+
+		result[providerID] = parsed
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("공급자별 최신 게시글 일시 조회(GetLatestArticleDates) 결과 행 순회 중 오류 발생: %w", err)
+	}
+
+	return result, nil
+}
+
 // GetCrawlingCursor 이전 크롤링에서 마지막으로 수집한 게시글의 ID와 작성일시를 반환합니다.
 // 저장된 커서가 없으면 ID는 빈 문자열(""), 작성일시는 zero value(time.Time{})를 반환합니다.
 //

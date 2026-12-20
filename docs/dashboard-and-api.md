@@ -8,6 +8,7 @@
 | :---: | :--- | :--- | :--- |
 | `GET` | `/` | `text/html; charset=UTF-8` | 등록된 전체 RSS 피드 현황과 구독 링크를 제공하는 웹 대시보드 |
 | `GET` | `/{id}` 또는 `/{id}.xml` | `application/rss+xml; charset=UTF-8` | 개별 공급자의 최신 게시글을 담은 RSS 2.0 XML 피드 |
+| `GET` | `/healthz` | `text/plain; charset=UTF-8` | 컨테이너·로드밸런서 생존 여부(Liveness) 확인용 경량 헬스체크 (`ok` 반환) |
 | `GET` | `/swagger/index.html` | `text/html` | Swaggo 기반 인터랙티브 OpenAPI(Swagger 2.0) 문서 |
 | `GET` | `/swagger/doc.json` | `application/json` | Swagger UI가 참조하는 OpenAPI 명세 JSON |
 
@@ -45,7 +46,7 @@
 ### 2.2 구현 및 UI 특징
 
 - **단일 바이너리 임베드 & 아이콘 무의존성**: [internal/service/api/views](../internal/service/api/views) 패키지가 `//go:embed templates`로 템플릿([rss_summary.tmpl](../internal/service/api/views/templates/rss_summary.tmpl))을 바이너리에 정적 포함하며, 모든 UI 아이콘을 인라인 SVG 스프라이트로 내장해 외부 아이콘 CDN 장애나 폐쇄망 환경에서도 깨짐 없이 동작합니다.
-- **환경 자동 대응 URL 생성 및 활성도 조회**: 핸들러(`ViewSummary`)가 매 요청의 `c.Scheme()`과 `c.Request().Host`를 조합해 `baseURL`을 동적으로 생성하고, `feedRepo.GetCrawlingCursor(ctx, p.ID, "")`로 각 채널의 최신 게시글 시각(`latestDates`)을 함께 바인딩합니다(개별 조회 실패 시 경고 로그 후 폴백).
+- **환경 자동 대응 URL 생성 및 활성도 조회**: 핸들러(`ViewSummary`)가 매 요청의 `c.Scheme()`과 `c.Request().Host`를 조합해 `baseURL`을 동적으로 생성하고, `feedRepo.GetLatestArticleDates(ctx)` 단일 쿼리로 각 채널의 최신 게시글 시각(`latestDates`)을 일괄 조회해 바인딩합니다(조회 실패 시 경고 로그 후 빈 맵 폴백).
 - **다크/라이트 테마 및 접근성**: 첫 방문 시 `prefers-color-scheme`을 반영하고 `localStorage`에 테마를 유지하며, 키보드 포커스 링(`:focus-visible`), `prefers-reduced-motion` 모션 축소 대응, 드로어·모달의 `inert` 배경 비활성화, `Tab`/`Shift+Tab` 포커스 트랩(`Esc` 닫기), `history.pushState`/`popstate` 기반 **브라우저 뒤로가기 시 오버레이 닫기**, 모바일 반응형 레이아웃을 모두 지원합니다.
 
 ### 2.3 설정 파일과 대시보드 매핑
@@ -159,11 +160,12 @@ cache-control: public, max-age=60
 
 | 상태 코드 | 의미 | 발생 조건 및 비고 |
 | :---: | :--- | :--- |
-| `200 OK` | 정상 응답 | 대시보드 HTML, RSS 2.0 XML, Swagger UI 조회 성공 |
+| `200 OK` | 정상 응답 | 대시보드 HTML, RSS 2.0 XML, `/healthz` (`ok`), Swagger UI 조회 성공 |
 | `404 Not Found` | 리소스 없음 | 등록되지 않은 피드 식별자(`/{id}`) 또는 잘못된 경로 요청 |
 | `413 Payload Too Large` | 요청 본문 초과 | 요청 본문이 `128KB` 제한을 초과한 경우 |
 | `429 Too Many Requests` | 요청 속도 제한 초과 | IP별 Token Bucket 한도(**초당 20회, 버스트 40**) 초과 시 `Retry-After: 1` 헤더와 함께 반환 |
 | `500 Internal Server Error` | 서버 내부 오류 | 템플릿 렌더링 실패, DB 조회 실패, XML 직렬화 실패 등(비동기 오류 알림 발송) |
+| `504 Gateway Timeout` | 요청 시간 초과 | 요청 처리 중 `context.DeadlineExceeded`가 발생한 경우 (`context.Canceled`는 5xx 로그 없이 종료) |
 
 ### 보안 및 트래픽 정책 요약
 

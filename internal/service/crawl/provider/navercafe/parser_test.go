@@ -218,3 +218,38 @@ func TestCrawlArticleContent_FullFallback(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "검색결과본문", article.Content)
 }
+
+func TestCrawlArticleContent_PreservesTransientErrorOverUnavailable(t *testing.T) {
+	f := fetchermocks.NewMockFetcher()
+	c := setupTestCrawler(t, f, nil, nil)
+	article := &feed.Article{
+		ArticleID: "123",
+		Title:     "테스트",
+		Link:      "https://cafe.naver.com/ArticleRead.nhn?articleid=123&clubid=12345678",
+	}
+
+	// 1. API: 일시적 파싱/서버 오류 발생
+	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse("INVALID JSON {", http.StatusOK), nil).Once()
+	// 2. Page: #tbody 미존재로 ErrContentUnavailable 반환
+	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse("<html><body><div>로그인 필요</div></body></html>", http.StatusOK), nil).Once()
+	// 3. Search: 검색 결과 없음 (nil 반환)
+	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse("<html><body></body></html>", http.StatusOK), nil).Once()
+
+	err := c.crawlArticleContent(context.Background(), article)
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, provider.ErrContentUnavailable, "일시적 오류가 ErrContentUnavailable로 덮어써져서는 안 됩니다")
+}
+
+func TestCrawlContentViaPage_EscapesHTMLText(t *testing.T) {
+	f := fetchermocks.NewMockFetcher()
+	c := setupTestCrawler(t, f, nil, nil)
+	article := &feed.Article{ArticleID: "123", Link: "https://cafe.naver.com/ArticleRead.nhn?articleid=123&clubid=12345678"}
+
+	htmlPage := `<html><body><div id="tbody">&lt;script&gt;alert(1)&lt;/script&gt; &lt;공지&gt;<img src="https://example.com/a.jpg" alt="pic"></div></body></html>`
+	f.On("Do", mock.Anything).Return(fetchermocks.NewMockResponse(htmlPage, http.StatusOK), nil)
+
+	err := c.crawlContentViaPage(context.Background(), article)
+	assert.NoError(t, err)
+	assert.Contains(t, article.Content, "&lt;script&gt;alert(1)&lt;/script&gt; &lt;공지&gt;")
+	assert.Contains(t, article.Content, `<img src="https://example.com/a.jpg" alt="pic">`)
+}

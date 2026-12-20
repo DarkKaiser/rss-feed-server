@@ -2,6 +2,7 @@ package navercafe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"net/url"
@@ -180,7 +181,10 @@ func (c *crawler) crawlArticleContent(ctx context.Context, article *feed.Article
 				return ctx.Err()
 			}
 
-			lastErr = err
+			// 이미 일시적 오류(재시도 대상)가 기록된 경우 영구 불가 에러(ErrContentUnavailable)로 덮어쓰지 않습니다.
+			if lastErr == nil || errors.Is(lastErr, provider.ErrContentUnavailable) {
+				lastErr = err
+			}
 		} else if article.Content != "" {
 			// 에러 없이 본문이 성공적으로 채워진 경우, 이전 단계에서 저장한 에러를 초기화하고 탈출합니다.
 			// 이를 초기화하지 않으면 이전 단계의 일시적 에러가 최종 반환값에 영향을 줄 수 있습니다.
@@ -303,7 +307,7 @@ func (c *crawler) crawlContentViaAPI(ctx context.Context, article *feed.Article)
 		return err
 	}
 
-	article.Content = strings.TrimSpace(strutil.NormalizeMultiline(contentDoc.Text()))
+	article.Content = html.EscapeString(strings.TrimSpace(strutil.NormalizeMultiline(contentDoc.Text())))
 
 	// contentHtml 내 모든 <img> 태그를 순회하여 안전한 http/https 이미지만 본문 하단에 순서대로 추가합니다.
 	contentDoc.Find("img").Each(func(i int, s *goquery.Selection) {
@@ -396,7 +400,7 @@ func (c *crawler) crawlContentViaPage(ctx context.Context, article *feed.Article
 		return provider.ErrContentUnavailable
 	}
 
-	article.Content = strings.TrimSpace(strutil.NormalizeMultiline(contentNode.Text()))
+	article.Content = html.EscapeString(strings.TrimSpace(strutil.NormalizeMultiline(contentNode.Text())))
 
 	// -------------------------------------------------------------------------
 	// [Step 3] 본문 내 멀티미디어(이미지) 요소 추가
@@ -482,7 +486,7 @@ func (c *crawler) crawlContentViaSearch(ctx context.Context, article *feed.Artic
 	if descNode.Length() == 1 {
 		text := descNode.Text()
 		text = strings.ReplaceAll(text, "\u200b", "")
-		article.Content = strings.TrimSpace(strutil.NormalizeMultiline(text))
+		article.Content = html.EscapeString(strings.TrimSpace(strutil.NormalizeMultiline(text)))
 	}
 
 	// -------------------------------------------------------------------------

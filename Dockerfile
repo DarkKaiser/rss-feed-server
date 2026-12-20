@@ -122,7 +122,7 @@ WORKDIR /usr/local/app/
 USER appuser
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-	CMD wget --no-check-certificate -qO /dev/null --timeout=3 https://127.0.0.1:3443/ || wget -qO /dev/null --timeout=3 http://127.0.0.1:3443/ || exit 1
+	CMD wget --no-check-certificate -qO /dev/null --timeout=3 https://127.0.0.1:3443/healthz || wget -qO /dev/null --timeout=3 http://127.0.0.1:3443/healthz || exit 1
 
 EXPOSE 3443
 
