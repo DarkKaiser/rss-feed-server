@@ -32,7 +32,7 @@ testdata/
 dist/
 build/
 
-# 로컬 DB 및 설정 파일 (secrets 제외)
+# 로컬 DB, 설정 파일 및 비공개 서브모듈
 /rss-feed-server.db
 /rss-feed-server.db-shm
 /rss-feed-server.db-wal
@@ -40,6 +40,7 @@ build/
 *.csv
 *.local.json
 *.dev.json
+secrets/
 
 # 로컬 작업 및 에이전트 임시 디렉토리
 .agent/

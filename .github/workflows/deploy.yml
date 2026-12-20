@@ -4,7 +4,6 @@ on:
   push:
     branches: ["main"]
     paths-ignore:
-      - "README.md"
       - "LICENSE"
       - "docs/**"
       - "**/*.md"
@@ -108,7 +107,6 @@ jobs:
           load: true
           tags: rss-feed-server:test
           cache-from: type=gha,scope=rss-feed-server
-          cache-to: type=gha,mode=max,scope=rss-feed-server
 
       - name: 테스트 커버리지 추출 및 요약
         run: |
@@ -173,7 +171,7 @@ jobs:
           ${RUN_URL}
           EOF
           )
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+          curl -s --max-time 10 -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=${MESSAGE}" > /dev/null
 
@@ -206,18 +204,18 @@ jobs:
 
             echo "컨테이너 상태 및 응답 확인 중..."
             HEALTH_OK=0
-            for i in $(seq 1 10); do
+            for i in $(seq 1 15); do
               if ! docker ps --filter "name=^/${CONTAINER_NAME}$" --filter "status=running" --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
-                echo "[${i}/10] 컨테이너가 아직 실행 상태가 아닙니다. 2초 후 재확인합니다..."
+                echo "[${i}/15] 컨테이너가 아직 실행 상태가 아닙니다. 2초 후 재확인합니다..."
                 sleep 2
                 continue
               fi
               if docker exec "${CONTAINER_NAME}" sh -c "wget --no-check-certificate -qO /dev/null --timeout=3 https://127.0.0.1:${SERVICE_PORT}/ || wget -qO /dev/null --timeout=3 http://127.0.0.1:${SERVICE_PORT}/"; then
-                echo "응답 확인 성공 (시도 ${i}/10)"
+                echo "응답 확인 성공 (시도 ${i}/15)"
                 HEALTH_OK=1
                 break
               fi
-              echo "[${i}/10] 서버 기동 대기 중..."
+              echo "[${i}/15] 서버 기동 대기 중..."
               sleep 2
             done
 
@@ -255,7 +253,7 @@ jobs:
           ${RUN_URL}
           EOF
           )
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+          curl -s --max-time 10 -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=${MESSAGE}" > /dev/null
 
@@ -280,6 +278,6 @@ jobs:
           ${RUN_URL}
           EOF
           )
-          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+          curl -s --max-time 10 -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=${MESSAGE}" > /dev/null
