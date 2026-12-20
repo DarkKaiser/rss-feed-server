@@ -291,6 +291,11 @@ func (b *Base) prepareExecution(ctx context.Context) (context.Context, context.C
 func (b *Base) execute(ctx context.Context) ([]*feed.Article, map[string]string) {
 	articles, cursors, errMsg, err := b.crawlArticles(ctx)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			b.logger.WithError(err).Info(b.Messagef("종료 시그널 수신으로 크롤링 작업을 중단합니다"))
+			return nil, nil
+		}
+
 		b.ReportError(errMsg, err)
 		return nil, nil
 	}

@@ -2,6 +2,7 @@ package navercafe
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -283,8 +284,11 @@ func (c *crawler) crawlArticles(ctx context.Context) ([]*feed.Article, map[strin
 		// 다음과 같은 이유로 이미 성공적으로 읽어 둔 '목록 데이터(제목, 링크)'와 '최신 커서 위치'는 롤백하지 않고 그대로 보존합니다.
 		// 1. 방어적 설계: 에러 발생 시 정보를 버려버리면, 다음 수집 시 똑같은 게시물에서 또 타임아웃이 발생하여 크롤러가 영원히 정지하는 무한 루프(Poison Pill) 장애가 발생할 수 있습니다.
 		// 2. 서비스 지속성: 다행히 RSS 서비스의 핵심은 '새 글 알림'입니다. 비록 본문은 누락되더라도 새 글의 제목과 원본 링크를 성공적으로 전달했다면 최소한의 목적은 달성된 것입니다.
-
-		c.ReportError(c.Messagef("게시글 본문 파싱 프로세스 중 응답 타임아웃 또는 시스템 종료 시그널(Interrupt)이 감지되어 해당 크롤링 세션이 중단되었습니다."), err)
+		if errors.Is(err, context.Canceled) {
+			c.Logger().WithError(err).Info(c.Messagef("종료 시그널 수신으로 게시글 본문 파싱을 중단합니다"))
+		} else {
+			c.ReportError(c.Messagef("게시글 본문 파싱 프로세스 중 응답 타임아웃 또는 시스템 종료 시그널(Interrupt)이 감지되어 해당 크롤링 세션이 중단되었습니다."), err)
+		}
 	}
 
 	// ========================================

@@ -166,6 +166,19 @@ func TestRSSFeedConfig_Validate(t *testing.T) {
 		assert.Contains(t, err.Error(), "RSS 피드 설정 내에 중복된 RSS 피드 공급자(Provider) ID가 존재합니다")
 	})
 
+	t.Run("Provider ID가 대소문자만 다르면 중복 에러", func(t *testing.T) {
+		cfg := RSSFeedConfig{
+			MaxItemCount: 10,
+			Providers: []*ProviderConfig{
+				validProvider("YeosuNews", string(ProviderSiteYeosuCityHall)),
+				validProvider("yeosunews", string(ProviderSiteYeosuCityHall)),
+			},
+		}
+		err := cfg.validate(v)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "RSS 피드 설정 내에 중복된 RSS 피드 공급자(Provider) ID가 존재합니다")
+	})
+
 	t.Run("Provider 하위 에러가 상위로 전파됨", func(t *testing.T) {
 		cfg := RSSFeedConfig{
 			MaxItemCount: 10,
