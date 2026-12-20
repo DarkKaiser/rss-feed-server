@@ -44,7 +44,7 @@
    - **1순위 — 공식 JSON API (`crawlContentViaAPI`)**: `GET https://article.cafe.naver.com/gw/v4/cafes/{clubID}/articles/{articleID}` 호출. `contentHtml`에서 텍스트·이미지를 추출하고, 목록에서 시각이 누락된 과거 글(`00:00:00`)의 `writeDate`(Unix 밀리초)를 보정합니다.
    - **2순위 — 상세 게시글 HTML (`crawlContentViaPage`)**: 1순위 실패 또는 빈 본문 시 상세 페이지의 `#tbody` 영역을 직접 파싱합니다(`#tbody` 미존재 시 로그인 필요 페이지로 간주해 `ErrContentUnavailable`).
    - **3순위 — 네이버 검색 결과 (`crawlContentViaSearch`)**: 비공개·접근 제한 등으로 직접 조회가 불가할 때 통합 검색 결과의 요약문(`a.total_dsc`)과 대표 썸네일(`a.thumb_single`)로 보완합니다.
-   - 모든 단계가 `401/403`(`Unauthorized`/`Forbidden`)이거나 시스템 오류 없이 빈 본문이면 `provider.ErrContentUnavailable`을 반환해 불필요한 재시도를 중단합니다.
+   - 모든 단계가 `401/403`(`Unauthorized`/`Forbidden`)이거나 시스템 오류 없이 빈 본문이면 `provider.ErrContentUnavailable`을 반환해 불필요한 재시도를 중단합니다. 단, 앞선 단계에서 일시적 오류(재시도 대상)가 이미 기록된 경우에는 뒤 단계의 `ErrContentUnavailable`로 덮어쓰지 않고 일시적 오류를 보존합니다.
 
 ### 3.2 `YeosuCityHall` ([internal/service/crawl/provider/yeosucityhall](../internal/service/crawl/provider/yeosucityhall))
 1. **목록 수집 (`GET`)**
@@ -83,7 +83,7 @@
    - `init()`에서 `provider.MustRegister(config.ProviderSite..., &provider.CrawlerConfig{NewCrawler: newCrawler})`로 팩토리를 등록합니다.
    - 전용 `data` 설정이 필요하면 `provider.Defaulter`/`provider.Validator`를 구현해 `provider.ParseSettings[T]`로 파싱합니다.
    - `c.SetCrawlArticles(c.crawlArticles)`를 바인딩합니다. 반환 게시글 슬라이스는 **오래된 글 → 최신 글 순서**로 정렬하여 DB 삽입 순서 일관성을 유지합니다.
-   - 본문에 `<img>` 태그를 생성할 때는 반드시 `provider.SanitizeImageURL`로 URL을 검증·정규화하고 `html.EscapeString`으로 이스케이프하며, RSS 리더 앱 호환성을 위해 `style` 속성 없이 `<img src="..." alt="...">` 형태로 생성합니다.
+   - 본문 순수 텍스트에는 `html.EscapeString`을 적용해 잠재적 XSS·태그 오파싱을 방지하고, `<img>` 태그 생성 시에는 반드시 `provider.SanitizeImageURL`로 URL을 검증·정규화하고 `html.EscapeString`으로 이스케이프하며, RSS 리더 앱 호환성을 위해 `style` 속성 없이 `<img src="..." alt="...">` 형태로 생성합니다.
 3. **크롤링 서비스에 자동 등록 연결** ([internal/service/crawl/service.go](../internal/service/crawl/service.go))
    - 상단 import에 `_ "github.com/darkkaiser/rss-feed-server/internal/service/crawl/provider/<site>"` blank import를 추가해 `init()` 등록이 실행되도록 합니다.
 4. **대시보드 UI 라벨·테마 매핑 추가 (선택)** ([internal/service/api/views/funcs.go](../internal/service/api/views/funcs.go))
