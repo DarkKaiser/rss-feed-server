@@ -69,6 +69,7 @@ func TestRenderer_Render(t *testing.T) {
 
 		html := buf.String()
 		assert.Contains(t, html, "RSS 피드 대시보드")
+		assert.Contains(t, html, `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`)
 		assert.Contains(t, html, "총 <strong>2</strong>개 채널")
 		assert.Contains(t, html, "피드당 최대 <strong>150</strong>건 제공")
 		assert.Contains(t, html, "매 10분마다")
