@@ -1,7 +1,7 @@
 # ------------------------------------------
 # 1. Test & Code Generation Image
 # ------------------------------------------
-FROM golang:1.25-bookworm AS tester
+FROM golang:1.26-bookworm AS tester
 
 WORKDIR /go/src/app/
 
